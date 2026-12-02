@@ -106,6 +106,7 @@ pub struct ProgrammerView {
     bin_buf: String,
     expr_buf: String,
     expr_err: Option<CalcError>,
+    pending_focus_expr_end: bool,
     bit_paint_state: Option<bool>,
 
     conv_cat: usize,
@@ -127,6 +128,7 @@ impl ProgrammerView {
             bin_buf: String::new(),
             expr_buf: "(0xFF << 4) | 0x0A".into(),
             expr_err: None,
+            pending_focus_expr_end: false,
             bit_paint_state: None,
             conv_cat: 0,
             conv_val: CATEGORIES[0].default_val.to_owned(),
@@ -160,11 +162,23 @@ impl ProgrammerView {
         let id = Self::expr_input_id();
         ctx.memory_mut(|m| m.request_focus(id));
         let char_len = self.expr_buf.chars().count();
-        if let Some(mut state) = egui::text_edit::TextEditState::load(ctx, id) {
-            let c = egui::text::CCursor::new(char_len);
-            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(c)));
-            state.store(ctx, id);
+        let mut state = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
+        let c = egui::text::CCursor::new(char_len);
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(c)));
+        state.store(ctx, id);
+    }
+
+    fn append_binary_op_to_expr(&mut self, ctx: &egui::Context, op: char) {
+        let trimmed = self.expr_buf.trim_end();
+        if trimmed.is_empty() {
+            let hex = self.reg.format_hex(false);
+            self.expr_buf = format!("0x{hex} {op} ");
+        } else {
+            self.expr_buf = format!("{trimmed} {op} ");
         }
+        self.expr_err = None;
+        self.pending_focus_expr_end = true;
+        self.focus_expr_at_end(ctx);
     }
 
     fn clear_all(&mut self) {
@@ -182,6 +196,7 @@ impl ProgrammerView {
             _ => format!("{val_str} {op} "),
         };
         self.expr_err = None;
+        self.pending_focus_expr_end = true;
         self.focus_expr_at_end(ctx);
     }
 
@@ -645,7 +660,6 @@ impl ProgrammerView {
                 (">> 1", ">>", |r| r.shr(1)),
                 ("ROL", "", |r| r.rol(1)),
                 ("ROR", "", |r| r.ror(1)),
-                ("CLR", "Esc", BitRegister::clear),
             ];
             for &(lbl, tip, op) in ops {
                 let mut btn = ui.button(egui::RichText::new(lbl).monospace().size(12.0));
@@ -657,6 +671,31 @@ impl ProgrammerView {
                     self.sync_buffers(None);
                     dirty = true;
                 }
+            }
+
+            let bin_ops: &[(&str, &str, char)] = &[
+                ("& AND", "&", '&'),
+                ("| OR", "|", '|'),
+                ("^ XOR", "^", '^'),
+            ];
+            for &(lbl, tip, op) in bin_ops {
+                if ui
+                    .button(egui::RichText::new(lbl).monospace().size(12.0))
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    self.append_binary_op_to_expr(ui.ctx(), op);
+                }
+            }
+
+            if ui
+                .button(egui::RichText::new("CLR").monospace().size(12.0))
+                .on_hover_text("Esc")
+                .clicked()
+            {
+                self.reg.clear();
+                self.sync_buffers(None);
+                dirty = true;
             }
         });
 
@@ -700,6 +739,10 @@ impl ProgrammerView {
                             .hint_text(s.prog_expr_hint)
                             .layouter(&mut layouter),
                     );
+                    if self.pending_focus_expr_end {
+                        self.pending_focus_expr_end = false;
+                        self.focus_expr_at_end(ui.ctx());
+                    }
                     let enter =
                         resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     let clicked = ui
@@ -750,11 +793,6 @@ impl ProgrammerView {
                             .size(13.0)
                             .strong()
                             .color(palette.text_secondary),
-                    );
-                    ui.label(
-                        egui::RichText::new(format!("— {}", s.prog_bits_hint))
-                            .size(11.5)
-                            .color(palette.text_muted),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let bytes = self.reg.masked().to_be_bytes();
@@ -947,6 +985,7 @@ impl ProgrammerView {
             .corner_radius(CornerRadius::same(10))
             .inner_margin(Margin::symmetric(14, 12))
             .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
                 ui.label(
                     egui::RichText::new(s.prog_converter_title)
                         .size(13.0)
@@ -1423,5 +1462,59 @@ mod tests {
         out.textures_delta.clear();
         assert_eq!(view.active_radix, Radix::Bin);
         assert_eq!(view.reg.masked(), 0);
+    }
+
+    #[test]
+    fn bitwise_op_buttons_append_focus_and_eval_and_or_xor() {
+        let ctx = egui::Context::default();
+        let palette = style::apply_theme(&ctx, crate::style::ThemeId::Dark);
+        let mut view = ProgrammerView::new(0x23, 64, false);
+        view.expr_buf.clear();
+
+        view.append_binary_op_to_expr(&ctx, '^');
+        assert_eq!(view.expr_buf, "0x23 ^ ");
+        let state = egui::text_edit::TextEditState::load(&ctx, ProgrammerView::expr_input_id())
+            .expect("text edit state");
+        let range = state.cursor.char_range().expect("cursor range");
+        assert_eq!(usize::from(range.primary.index), "0x23 ^ ".chars().count());
+        assert_eq!(usize::from(range.secondary.index), "0x23 ^ ".chars().count());
+
+        view.expr_buf = "0xFF".to_owned();
+        view.append_binary_op_to_expr(&ctx, '&');
+        assert_eq!(view.expr_buf, "0xFF & ");
+
+        view.expr_buf = "0xFF   ".to_owned();
+        view.append_binary_op_to_expr(&ctx, '|');
+        assert_eq!(view.expr_buf, "0xFF | ");
+
+        let mut reg = BitRegister::new(0, BitWidth::Bits64, false);
+        let cases: &[(&str, Radix, u64)] = &[
+            ("0xFF ^ 0x0F", Radix::Hex, 0xF0),
+            ("0xFF ^ 0x0F", Radix::Dec, 0xF0),
+            ("2 ^ 3", Radix::Dec, 1),
+            ("2 ^ 3", Radix::Hex, 1),
+            ("0xF0 & 0x3C", Radix::Hex, 0x30),
+            ("0xF0 | 0x05", Radix::Hex, 0xF5),
+        ];
+        for &(expr, radix, expected) in cases {
+            let norm = normalize_prog_expr(expr, radix);
+            assert_eq!(
+                reg.eval_and_apply(&norm).expect("eval"),
+                expected,
+                "expr={expr}, radix={radix:?}"
+            );
+        }
+
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 720.0))),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                let _ = view.show(ui, Lang::Ru, &palette);
+            });
+        });
+        assert!(ctx.memory(|m| m.has_focus(ProgrammerView::expr_input_id())));
+        out.textures_delta.clear();
     }
 }

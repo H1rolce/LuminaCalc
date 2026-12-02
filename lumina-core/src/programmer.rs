@@ -247,7 +247,12 @@ impl BitRegister {
         };
         env.vars.insert("x".into(), crate::value::Value::num(current));
         env.prev = Some(crate::value::Value::num(current));
-        let val = eval_str(expr, &env)?;
+        let normalized: std::borrow::Cow<'_, str> = if expr.contains('^') {
+            expr.replace('^', " xor ").into()
+        } else {
+            expr.into()
+        };
+        let val = eval_str(&normalized, &env)?;
         let n = val.si.trunc().to_i128().unwrap_or(0);
         self.raw = (n as u64) & self.width.mask();
         Ok(self.raw)
@@ -305,5 +310,18 @@ mod tests {
         assert_eq!(r.masked(), 0xFFFF_FFFF);
         r.eval_and_apply("(0x0F << 4) | 0x05").expect("eval");
         assert_eq!(r.masked(), 0xF5);
+    }
+
+    #[test]
+    fn bitwise_and_or_xor_eval_without_breaking_core_power() {
+        let mut r = BitRegister::new(0, BitWidth::Bits64, false);
+        assert_eq!(r.eval_and_apply("0xFF ^ 0x0F").expect("hex xor"), 0xF0);
+        assert_eq!(r.eval_and_apply("2 ^ 3").expect("dec xor"), 1);
+        assert_eq!(r.eval_and_apply("0xF0 & 0x3C").expect("and"), 0x30);
+        assert_eq!(r.eval_and_apply("0xF0 | 0x05").expect("or"), 0xF5);
+        assert_eq!(r.eval_and_apply("0x01 | 0x03 ^ 0x02 & 0x03").expect("precedence"), 0x01);
+
+        let pow_val = eval_str("2 ^ 3", &Env::default()).expect("core pow");
+        assert_eq!(pow_val.plain(8), "8");
     }
 }
