@@ -242,7 +242,7 @@ pub fn apply_theme(ctx: &Context, theme: ThemeId) -> Palette {
     visuals.window_fill = p.bg_mantle;
     visuals.faint_bg_color = p.bg_surface;
     visuals.extreme_bg_color = p.bg_crust;
-    visuals.code_bg_color = p.bg_surface;
+    visuals.code.bg_color = p.bg_surface;
     visuals.hyperlink_color = p.accent_alt;
     visuals.warn_fg_color = p.warning;
     visuals.error_fg_color = p.error;
