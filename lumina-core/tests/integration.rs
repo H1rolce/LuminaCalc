@@ -31,7 +31,11 @@ sum";
     let s_str = nb.lines()[4].output.value().expect("s").plain(4);
     assert_eq!(s_str, "4 км");
 
-    let mi_val = nb.lines()[5].output.value().expect("mi").display_magnitude();
+    let mi_val = nb.lines()[5]
+        .output
+        .value()
+        .expect("mi")
+        .display_magnitude();
     let expected = rust_decimal::Decimal::new(24855, 4);
     assert!((mi_val - expected).abs() < rust_decimal::Decimal::new(1, 3));
 
@@ -53,10 +57,16 @@ fn plotter_russian_functions_and_snap_points() {
     assert!(segs[0].len() > 350);
 
     let snaps = find_snap_points(&[&f, &g], -4.0, 4.0, -3.0, 3.0, 400, &params);
-    assert!(snaps.iter().any(|p| p.kind == SnapKind::Root && p.x.abs() < 1e-3));
-    assert!(snaps
-        .iter()
-        .any(|p| p.kind == SnapKind::Intersection && p.x > 2.0 && p.x < 2.6));
+    assert!(
+        snaps
+            .iter()
+            .any(|p| p.kind == SnapKind::Root && p.x.abs() < 1e-3)
+    );
+    assert!(
+        snaps
+            .iter()
+            .any(|p| p.kind == SnapKind::Intersection && p.x > 2.0 && p.x < 2.6)
+    );
 }
 
 #[test]

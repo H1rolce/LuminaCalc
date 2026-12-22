@@ -140,7 +140,13 @@ pub struct UnitDef {
     pub offset: Decimal,
 }
 
-type Row = (&'static [&'static str], Dim, &'static str, &'static str, &'static str);
+type Row = (
+    &'static [&'static str],
+    Dim,
+    &'static str,
+    &'static str,
+    &'static str,
+);
 
 const L: Dim = Dim::LENGTH;
 const M: Dim = Dim::MASS;
@@ -264,13 +270,21 @@ fn registry() -> &'static HashMap<&'static str, UnitDef> {
     REG.get_or_init(|| {
         let mut map = HashMap::with_capacity(TABLE.len() * 6);
         for &(names, dim, num, den, off) in TABLE {
-            let (Some(n), Some(d), Some(o)) = (parse_factor(num), parse_factor(den), parse_factor(off))
+            let (Some(n), Some(d), Some(o)) =
+                (parse_factor(num), parse_factor(den), parse_factor(off))
             else {
                 debug_assert!(false, "bad unit row {names:?}");
                 continue;
             };
-            let Some(factor) = n.checked_div(d) else { continue };
-            let def = UnitDef { canonical: names[0], dim, factor, offset: o };
+            let Some(factor) = n.checked_div(d) else {
+                continue;
+            };
+            let def = UnitDef {
+                canonical: names[0],
+                dim,
+                factor,
+                offset: o,
+            };
             for &alias in names {
                 map.insert(alias, def.clone());
             }

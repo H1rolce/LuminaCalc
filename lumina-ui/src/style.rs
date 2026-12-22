@@ -12,9 +12,8 @@ use std::sync::Arc;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum ThemeId {
     #[default]
-    #[serde(alias = "CatppuccinMocha", alias = "LayanDark", alias = "WindowsAccent")]
+    #[serde(alias = "LayanDark", alias = "WindowsAccent")]
     Dark,
-    #[serde(alias = "CatppuccinLatte")]
     Light,
 }
 
@@ -235,7 +234,11 @@ impl Palette {
 pub fn apply_theme(ctx: &Context, theme: ThemeId) -> Palette {
     let p = Palette::for_theme(theme);
 
-    let mut visuals = if p.dark { Visuals::dark() } else { Visuals::light() };
+    let mut visuals = if p.dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    };
     visuals.dark_mode = p.dark;
     visuals.override_text_color = Some(p.text_primary);
     visuals.panel_fill = p.bg_base;
@@ -339,19 +342,35 @@ pub fn install_fonts(ctx: &Context) {
 
     #[cfg(not(target_os = "windows"))]
     {
-        prop_candidates.push(PathBuf::from("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"));
+        prop_candidates.push(PathBuf::from(
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ));
         prop_candidates.push(PathBuf::from("/usr/share/fonts/TTF/DejaVuSans.ttf"));
-        prop_candidates.push(PathBuf::from("/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"));
-        mono_candidates.push(PathBuf::from("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"));
+        prop_candidates.push(PathBuf::from(
+            "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+        ));
+        mono_candidates.push(PathBuf::from(
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        ));
         mono_candidates.push(PathBuf::from("/usr/share/fonts/TTF/DejaVuSansMono.ttf"));
-        mono_candidates.push(PathBuf::from("/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf"));
-        sym_candidates.push(PathBuf::from("/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf"));
-        sym_candidates.push(PathBuf::from("/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf"));
-        sym_candidates.push(PathBuf::from("/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf"));
+        mono_candidates.push(PathBuf::from(
+            "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+        ));
+        sym_candidates.push(PathBuf::from(
+            "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
+        ));
+        sym_candidates.push(PathBuf::from(
+            "/usr/share/fonts/noto/NotoSansSymbols2-Regular.ttf",
+        ));
+        sym_candidates.push(PathBuf::from(
+            "/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf",
+        ));
     }
 
     if let Some(bytes) = load_first(&prop_candidates) {
-        fonts.font_data.insert("lumina_sans".into(), Arc::new(FontData::from_owned(bytes)));
+        fonts
+            .font_data
+            .insert("lumina_sans".into(), Arc::new(FontData::from_owned(bytes)));
         fonts
             .families
             .entry(FontFamily::Proportional)
@@ -359,7 +378,9 @@ pub fn install_fonts(ctx: &Context) {
             .insert(0, "lumina_sans".into());
     }
     if let Some(bytes) = load_first(&mono_candidates) {
-        fonts.font_data.insert("lumina_mono".into(), Arc::new(FontData::from_owned(bytes)));
+        fonts
+            .font_data
+            .insert("lumina_mono".into(), Arc::new(FontData::from_owned(bytes)));
         fonts
             .families
             .entry(FontFamily::Monospace)
@@ -367,7 +388,9 @@ pub fn install_fonts(ctx: &Context) {
             .insert(0, "lumina_mono".into());
     }
     if let Some(bytes) = load_first(&sym_candidates) {
-        fonts.font_data.insert("lumina_sym".into(), Arc::new(FontData::from_owned(bytes)));
+        fonts
+            .font_data
+            .insert("lumina_sym".into(), Arc::new(FontData::from_owned(bytes)));
         for fam in [FontFamily::Proportional, FontFamily::Monospace] {
             let list = fonts.families.entry(fam).or_default();
             let pos = list.len().min(1);
@@ -426,7 +449,10 @@ pub fn append_highlighted_line(
         }
         if s.start == s.end {
             let end = floor_char_boundary(src, s.end);
-            let start = src[..end].char_indices().next_back().map_or(end, |(i, _)| i);
+            let start = src[..end]
+                .char_indices()
+                .next_back()
+                .map_or(end, |(i, _)| i);
             (start < end).then_some(start..end)
         } else {
             let start = floor_char_boundary(src, s.start);
@@ -444,11 +470,19 @@ pub fn append_highlighted_line(
             return;
         }
         let Some(er) = &err_range else {
-            job.append(&src[range], 0.0, base_fmt(color, Stroke::NONE, Color32::TRANSPARENT));
+            job.append(
+                &src[range],
+                0.0,
+                base_fmt(color, Stroke::NONE, Color32::TRANSPARENT),
+            );
             return;
         };
         if er.end <= range.start || er.start >= range.end {
-            job.append(&src[range], 0.0, base_fmt(color, Stroke::NONE, Color32::TRANSPARENT));
+            job.append(
+                &src[range],
+                0.0,
+                base_fmt(color, Stroke::NONE, Color32::TRANSPARENT),
+            );
             return;
         }
         let ov_start = er.start.max(range.start);
@@ -461,7 +495,11 @@ pub fn append_highlighted_line(
             );
         }
         if ov_start < ov_end {
-            job.append(&src[ov_start..ov_end], 0.0, base_fmt(palette.error, err_stroke, err_bg));
+            job.append(
+                &src[ov_start..ov_end],
+                0.0,
+                base_fmt(palette.error, err_stroke, err_bg),
+            );
         }
         if ov_end < range.end {
             job.append(
@@ -511,7 +549,10 @@ pub fn build_notebook_layout_job(
 
     for (idx, line) in lines.iter().enumerate() {
         let err_span = line.output.error().map(|e| &e.span);
-        let line_slice_end = line.byte_start.saturating_add(line.raw_len).min(full_text.len());
+        let line_slice_end = line
+            .byte_start
+            .saturating_add(line.raw_len)
+            .min(full_text.len());
         let clean = &line.source;
 
         append_highlighted_line(
@@ -536,12 +577,21 @@ pub fn build_notebook_layout_job(
         }
 
         if idx + 1 < lines.len() {
-            job.append("\n", 0.0, TextFormat::simple(font_id.clone(), palette.text_primary));
+            job.append(
+                "\n",
+                0.0,
+                TextFormat::simple(font_id.clone(), palette.text_primary),
+            );
         }
     }
 
     if job.text.len() != full_text.len() {
-        let mut fallback = LayoutJob::simple(full_text.to_owned(), font_id, palette.text_primary, wrap_width);
+        let mut fallback = LayoutJob::simple(
+            full_text.to_owned(),
+            font_id,
+            palette.text_primary,
+            wrap_width,
+        );
         fallback.first_row_min_height = min_row_h;
         return fallback;
     }
@@ -575,14 +625,8 @@ pub fn singleline_layouter<'a>(
     move |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
         let src = buf.as_str();
         let active_err = err_ctx.and_then(|(expected, span)| (expected == src).then_some(span));
-        let job = build_singleline_highlight(
-            src,
-            plot_mode,
-            active_err,
-            font_size,
-            wrap_width,
-            palette,
-        );
+        let job =
+            build_singleline_highlight(src, plot_mode, active_err, font_size, wrap_width, palette);
         ui.painter().layout_job(job)
     }
 }
@@ -595,17 +639,23 @@ pub fn paint_pill(
     stroke: Stroke,
     font_size: f32,
 ) -> egui::Response {
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        FontId::proportional(font_size),
-        fg,
-    );
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_owned(), FontId::proportional(font_size), fg);
     let pad = egui::vec2(10.0, 4.0);
     let desired = galley.size() + pad * 2.0;
     let (rect, resp) = ui.allocate_exact_size(desired, egui::Sense::click());
-    let hover_t = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.12);
+    let hover_t = ui
+        .ctx()
+        .animate_bool_with_time(resp.id, resp.hovered(), 0.12);
     let fill = Palette::lerp(bg, Color32::WHITE, hover_t * 0.07);
-    ui.painter().rect(rect, CornerRadius::same(12), fill, stroke, egui::StrokeKind::Inside);
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(12),
+        fill,
+        stroke,
+        egui::StrokeKind::Inside,
+    );
     let text_pos = Pos2::new(rect.left() + pad.x, rect.center().y - galley.size().y * 0.5);
     ui.painter().galley(text_pos, galley, fg);
     resp

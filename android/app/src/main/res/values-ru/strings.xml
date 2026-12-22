@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LuminaCalc</string>
+    <string name="nb_results_all_collapsed">Все (%1$d) ▲</string>
+    <string name="nb_results_all_expanded">Все (%1$d) ▼</string>
+    <string name="nb_results_count">Результатов: %1$d</string>
+    <string name="nb_results_empty">Нет вычислений</string>
+    <string name="nb_results_toggle_cd">Показать или скрыть результаты</string>
+    <string name="nb_results_drag_handle_cd">Потяните, чтобы изменить размер панели результатов</string>
+</resources>

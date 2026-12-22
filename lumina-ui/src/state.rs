@@ -86,9 +86,24 @@ impl Default for AppState {
                 },
             ],
             plot_params: vec![
-                SavedPlotParam { name: "a".into(), value: 2.0, min: -5.0, max: 5.0 },
-                SavedPlotParam { name: "b".into(), value: 1.5, min: 0.1, max: 5.0 },
-                SavedPlotParam { name: "c".into(), value: 1.5, min: -5.0, max: 5.0 },
+                SavedPlotParam {
+                    name: "a".into(),
+                    value: 2.0,
+                    min: -5.0,
+                    max: 5.0,
+                },
+                SavedPlotParam {
+                    name: "b".into(),
+                    value: 1.5,
+                    min: 0.1,
+                    max: 5.0,
+                },
+                SavedPlotParam {
+                    name: "c".into(),
+                    value: 1.5,
+                    min: -5.0,
+                    max: 5.0,
+                },
             ],
             plot_snap_enabled: true,
             programmer_value: 0x0000_0000_0000_CAFE,

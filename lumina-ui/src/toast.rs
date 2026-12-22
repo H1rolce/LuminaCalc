@@ -77,7 +77,8 @@ impl ToastManager {
             0.0
         };
 
-        let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("lumina_toast")));
+        let painter =
+            ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("lumina_toast")));
         let viewport = ctx.content_rect();
 
         let accent = match item.kind {
@@ -86,15 +87,15 @@ impl ToastManager {
         };
 
         let text_color = Palette::alpha(palette.text_primary, (255.0 * alpha) as u8);
-        let galley = painter.layout_no_wrap(
-            item.text.clone(),
-            FontId::proportional(13.0),
-            text_color,
-        );
+        let galley =
+            painter.layout_no_wrap(item.text.clone(), FontId::proportional(13.0), text_color);
 
         let dot_w = 14.0;
         let pad = Vec2::new(14.0, 9.0);
-        let size = Vec2::new(galley.size().x + pad.x * 2.0 + dot_w, galley.size().y + pad.y * 2.0);
+        let size = Vec2::new(
+            galley.size().x + pad.x * 2.0 + dot_w,
+            galley.size().y + pad.y * 2.0,
+        );
         let center = Pos2::new(viewport.center().x, viewport.bottom() - 44.0 + slide);
         let rect = Rect::from_center_size(center, size);
 
@@ -107,7 +108,13 @@ impl ToastManager {
 
         let bg = Palette::alpha(palette.bg_elevated, (242.0 * alpha) as u8);
         let stroke = Stroke::new(1.0, Palette::alpha(accent, (165.0 * alpha) as u8));
-        painter.rect(rect, CornerRadius::same(10), bg, stroke, egui::StrokeKind::Inside);
+        painter.rect(
+            rect,
+            CornerRadius::same(10),
+            bg,
+            stroke,
+            egui::StrokeKind::Inside,
+        );
 
         let dot_pos = Pos2::new(rect.left() + pad.x + 3.0, rect.center().y);
         painter.circle_filled(dot_pos, 3.8, Palette::alpha(accent, (255.0 * alpha) as u8));

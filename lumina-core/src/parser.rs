@@ -43,12 +43,17 @@ pub enum Target {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
     Number(Decimal, Radix),
+    Float(f64),
     Ident(Box<str>),
     LineRef(usize),
     Unary(UnOp, Box<Expr>),
     Binary(BinOp, Box<Expr>, Box<Expr>),
     Postfix(PostOp, Box<Expr>),
-    Call { name: Box<str>, name_span: Span, args: Vec<Expr> },
+    Call {
+        name: Box<str>,
+        name_span: Span,
+        args: Vec<Expr>,
+    },
     Convert(Box<Expr>, Target),
 }
 
@@ -62,23 +67,40 @@ pub struct Expr {
 pub enum Stmt {
     Empty,
     Expr(Expr),
-    Assign { name: Box<str>, name_span: Span, value: Expr },
+    Assign {
+        name: Box<str>,
+        name_span: Span,
+        value: Expr,
+    },
 }
 
 const MAX_PARSE_DEPTH: usize = 64;
 
 pub fn parse_stmt(tokens: &[Token<'_>], src_len: usize) -> CalcResult<Stmt> {
-    let toks: Vec<Token<'_>> = tokens.iter().copied().filter(|t| t.tok != Tok::Comment).collect();
+    let toks: Vec<Token<'_>> = tokens
+        .iter()
+        .copied()
+        .filter(|t| t.tok != Tok::Comment)
+        .collect();
     if toks.is_empty() {
         return Ok(Stmt::Empty);
     }
-    let mut p = Parser { toks: &toks, pos: 0, end: src_len, depth: 0 };
+    let mut p = Parser {
+        toks: &toks,
+        pos: 0,
+        end: src_len,
+        depth: 0,
+    };
     if let (Some(Tok::Ident(name)), Some(Tok::Assign)) = (p.peek_at(0), p.peek_at(1)) {
         let name_span = toks[0].span();
         p.pos = 2;
         let value = p.expr()?;
         p.expect_end()?;
-        return Ok(Stmt::Assign { name: name.into(), name_span, value });
+        return Ok(Stmt::Assign {
+            name: name.into(),
+            name_span,
+            value,
+        });
     }
     let e = p.expr()?;
     p.expect_end()?;
@@ -89,7 +111,9 @@ pub fn parse_expr(tokens: &[Token<'_>], src_len: usize) -> CalcResult<Expr> {
     match parse_stmt(tokens, src_len)? {
         Stmt::Expr(e) => Ok(e),
         Stmt::Empty => Err(CalcError::new(ErrorKind::UnexpectedEnd, 0..src_len)),
-        Stmt::Assign { name_span, .. } => Err(CalcError::new(ErrorKind::UnexpectedToken, name_span)),
+        Stmt::Assign { name_span, .. } => {
+            Err(CalcError::new(ErrorKind::UnexpectedToken, name_span))
+        }
     }
 }
 
@@ -148,7 +172,9 @@ impl<'a> Parser<'_, 'a> {
     }
     #[inline]
     fn span_here(&self) -> Span {
-        self.toks.get(self.pos).map_or(self.end..self.end, Token::span)
+        self.toks
+            .get(self.pos)
+            .map_or(self.end..self.end, Token::span)
     }
     #[inline]
     fn bump(&mut self) -> Option<Token<'a>> {
@@ -166,7 +192,11 @@ impl<'a> Parser<'_, 'a> {
     }
 
     fn expect_end(&self) -> CalcResult<()> {
-        if self.pos < self.toks.len() { Err(self.err_here()) } else { Ok(()) }
+        if self.pos < self.toks.len() {
+            Err(self.err_here())
+        } else {
+            Ok(())
+        }
     }
 
     fn enter_depth(&mut self) -> CalcResult<()> {
@@ -195,14 +225,23 @@ impl<'a> Parser<'_, 'a> {
                 let end = self.toks[self.pos].span.1;
                 self.bump();
                 let span = lhs.span.start..end;
-                return Ok(mk(ExprKind::Convert(Box::new(lhs), Target::Notation(n)), span));
+                return Ok(mk(
+                    ExprKind::Convert(Box::new(lhs), Target::Notation(n)),
+                    span,
+                ));
             }
             if self.peek().is_none() {
-                return Err(CalcError::new(ErrorKind::UnexpectedEnd, target_start..target_start));
+                return Err(CalcError::new(
+                    ErrorKind::UnexpectedEnd,
+                    target_start..target_start,
+                ));
             }
             let unit = self.bitor()?;
             let span = lhs.span.start..unit.span.end;
-            return Ok(mk(ExprKind::Convert(Box::new(lhs), Target::Unit(Box::new(unit))), span));
+            return Ok(mk(
+                ExprKind::Convert(Box::new(lhs), Target::Unit(Box::new(unit))),
+                span,
+            ));
         }
         Ok(lhs)
     }
@@ -294,7 +333,8 @@ impl<'a> Parser<'_, 'a> {
             let next_starts_implicit = matches!(
                 self.peek(),
                 Some(Tok::Ident(_) | Tok::LParen | Tok::LineRef(_))
-            ) || (prev_was_rparen && matches!(self.peek(), Some(Tok::Number { .. })));
+            ) || (prev_was_rparen
+                && matches!(self.peek(), Some(Tok::Number { .. })));
             if !next_starts_implicit {
                 break;
             }
@@ -334,7 +374,10 @@ impl<'a> Parser<'_, 'a> {
     fn percent_is_postfix(&self) -> bool {
         !matches!(
             self.peek_at(1),
-            Some(Tok::Number { .. }) | Some(Tok::Ident(_)) | Some(Tok::LParen) | Some(Tok::LineRef(_))
+            Some(Tok::Number { .. })
+                | Some(Tok::Ident(_))
+                | Some(Tok::LParen)
+                | Some(Tok::LineRef(_))
         )
     }
 
@@ -367,8 +410,57 @@ impl<'a> Parser<'_, 'a> {
         match t.tok {
             Tok::Number { text, radix } => {
                 self.bump();
-                let d = parse_number(text, radix).ok_or_else(|| CalcError::new(ErrorKind::InvalidNumber, t.span()))?;
-                Ok(mk(ExprKind::Number(d, radix), t.span()))
+                let Some(d) = parse_number(text, radix) else {
+                    if radix == Radix::Dec && text.contains(['e', 'E']) {
+                        let f = parse_scientific_f64(text)
+                            .ok_or_else(|| CalcError::new(ErrorKind::InvalidNumber, t.span()))?;
+                        return Ok(mk(ExprKind::Float(f), t.span()));
+                    }
+                    return Err(CalcError::new(ErrorKind::InvalidNumber, t.span()));
+                };
+                let whole = mk(ExprKind::Number(d, radix), t.span());
+                if is_dec_int(text, radix)
+                    && let Some(
+                        [
+                            Token {
+                                tok:
+                                    Tok::Number {
+                                        text: nt,
+                                        radix: nr,
+                                    },
+                                span: ns,
+                            },
+                            Token {
+                                tok: Tok::Op(Op::Slash),
+                                span: ss,
+                            },
+                            Token {
+                                tok:
+                                    Tok::Number {
+                                        text: dt,
+                                        radix: dr,
+                                    },
+                                span: ds,
+                            },
+                        ],
+                    ) = self.toks.get(self.pos..self.pos + 3)
+                    && is_dec_int(nt, *nr)
+                    && ss.1 - ss.0 == 1
+                    && is_dec_int(dt, *dr)
+                {
+                    let nd = parse_number(nt, *nr)
+                        .ok_or_else(|| CalcError::new(ErrorKind::InvalidNumber, ns.0..ns.1))?;
+                    let dd = parse_number(dt, *dr)
+                        .ok_or_else(|| CalcError::new(ErrorKind::InvalidNumber, ds.0..ds.1))?;
+                    self.pos += 3;
+                    let frac = bin(
+                        BinOp::Div,
+                        mk(ExprKind::Number(nd, *nr), ns.0..ns.1),
+                        mk(ExprKind::Number(dd, *dr), ds.0..ds.1),
+                    );
+                    return Ok(bin(BinOp::Add, whole, frac));
+                }
+                Ok(whole)
             }
             Tok::LineRef(n) => {
                 self.bump();
@@ -390,7 +482,12 @@ impl<'a> Parser<'_, 'a> {
                             }
                         }
                     }
-                    let Some(close) = self.toks.get(self.pos).filter(|t| t.tok == Tok::RParen).copied() else {
+                    let Some(close) = self
+                        .toks
+                        .get(self.pos)
+                        .filter(|t| t.tok == Tok::RParen)
+                        .copied()
+                    else {
                         return Err(if self.peek().is_none() {
                             CalcError::new(ErrorKind::UnclosedParen, open)
                         } else {
@@ -399,7 +496,11 @@ impl<'a> Parser<'_, 'a> {
                     };
                     self.bump();
                     return Ok(mk(
-                        ExprKind::Call { name: name.into(), name_span: t.span(), args },
+                        ExprKind::Call {
+                            name: name.into(),
+                            name_span: t.span(),
+                            args,
+                        },
                         t.span.0..close.span.1,
                     ));
                 }
@@ -412,7 +513,10 @@ impl<'a> Parser<'_, 'a> {
                     Some(Tok::RParen) => {
                         let end = self.toks[self.pos].span.1;
                         self.bump();
-                        Ok(Expr { kind: inner.kind, span: t.span.0..end })
+                        Ok(Expr {
+                            kind: inner.kind,
+                            span: t.span.0..end,
+                        })
                     }
                     None => Err(CalcError::new(ErrorKind::UnclosedParen, t.span())),
                     _ => Err(self.err_here()),
@@ -423,9 +527,36 @@ impl<'a> Parser<'_, 'a> {
     }
 }
 
+#[inline]
+fn is_dec_int(text: &str, radix: Radix) -> bool {
+    radix == Radix::Dec && !text.contains(['.', 'e', 'E'])
+}
+
+fn parse_scientific_f64(text: &str) -> Option<f64> {
+    let clean: std::borrow::Cow<'_, str> = if text.contains('_') {
+        text.replace('_', "").into()
+    } else {
+        text.into()
+    };
+    let val = clean.parse::<f64>().ok()?;
+    if !val.is_finite() {
+        return None;
+    }
+    if val == 0.0 {
+        let mant = clean.split(['e', 'E']).next().unwrap_or("");
+        if mant.bytes().any(|b| matches!(b, b'1'..=b'9')) {
+            return None;
+        }
+    }
+    Some(val)
+}
+
 pub fn parse_number(text: &str, radix: Radix) -> Option<Decimal> {
-    let clean: std::borrow::Cow<'_, str> =
-        if text.contains('_') { text.replace('_', "").into() } else { text.into() };
+    let clean: std::borrow::Cow<'_, str> = if text.contains('_') {
+        text.replace('_', "").into()
+    } else {
+        text.into()
+    };
     match radix {
         Radix::Dec => {
             if clean.contains(['e', 'E']) {
@@ -434,7 +565,9 @@ pub fn parse_number(text: &str, radix: Radix) -> Option<Decimal> {
                 Decimal::from_str(&clean).ok()
             }
         }
-        r => u128::from_str_radix(&clean, r.base()).ok().and_then(Decimal::from_u128),
+        r => u128::from_str_radix(&clean, r.base())
+            .ok()
+            .and_then(Decimal::from_u128),
     }
 }
 
@@ -450,13 +583,17 @@ mod tests {
     fn sx(e: &Expr) -> String {
         match &e.kind {
             ExprKind::Number(d, _) => d.to_string(),
+            ExprKind::Float(f) => format!("{f:e}"),
             ExprKind::Ident(n) => n.to_string(),
             ExprKind::LineRef(n) => format!("#{n}"),
             ExprKind::Unary(op, a) => format!("({op:?} {})", sx(a)),
             ExprKind::Binary(op, a, b) => format!("({op:?} {} {})", sx(a), sx(b)),
             ExprKind::Postfix(op, a) => format!("({op:?} {})", sx(a)),
             ExprKind::Call { name, args, .. } => {
-                format!("{name}({})", args.iter().map(sx).collect::<Vec<_>>().join(","))
+                format!(
+                    "{name}({})",
+                    args.iter().map(sx).collect::<Vec<_>>().join(",")
+                )
             }
             ExprKind::Convert(a, Target::Unit(u)) => format!("(in {} {})", sx(a), sx(u)),
             ExprKind::Convert(a, Target::Notation(n)) => format!("(in {} {n:?})", sx(a)),
@@ -481,6 +618,9 @@ mod tests {
         assert_eq!(e("(1 + 2) * 3"), "(Mul (Add 1 2) 3)");
         assert_eq!(e("1 | 2 & 3"), "(Or 1 (And 2 3))");
         assert_eq!(e("1 << 2 + 1"), "(Shl 1 (Add 2 1))");
+        assert_eq!(e("2 3/5"), "(Add 2 (Div 3 5))");
+        assert_eq!(e("-2 3/5"), "(Neg (Add 2 (Div 3 5)))");
+        assert_eq!(e("2 3/5 * 2"), "(Mul (Add 2 (Div 3 5)) 2)");
     }
 
     #[test]
@@ -503,7 +643,10 @@ mod tests {
 
     #[test]
     fn conversions() {
-        assert_eq!(e("120 km/h in m/s"), "(in (Div (ImplicitMul 120 km) h) (Div m s))");
+        assert_eq!(
+            e("120 km/h in m/s"),
+            "(in (Div (ImplicitMul 120 km) h) (Div m s))"
+        );
         assert_eq!(e("255 in hex"), "(in 255 Radix(Hex))");
         assert_eq!(e("1 в sci"), "(in 1 Sci)");
         assert_eq!(e("5 in"), "ERR UnexpectedEnd");
@@ -552,8 +695,17 @@ mod tests {
     #[test]
     fn auto_close_parens_balances_trailing_open_groups() {
         assert_eq!(auto_close_parens("sin(30").as_ref(), "sin(30)");
-        assert_eq!(auto_close_parens("2 * (3 + (4 + 5").as_ref(), "2 * (3 + (4 + 5))");
-        assert_eq!(auto_close_parens("sin(30 // deg").as_ref(), "sin(30) // deg");
-        assert!(matches!(auto_close_parens("(1 + 2)"), std::borrow::Cow::Borrowed(_)));
+        assert_eq!(
+            auto_close_parens("2 * (3 + (4 + 5").as_ref(),
+            "2 * (3 + (4 + 5))"
+        );
+        assert_eq!(
+            auto_close_parens("sin(30 // deg").as_ref(),
+            "sin(30) // deg"
+        );
+        assert!(matches!(
+            auto_close_parens("(1 + 2)"),
+            std::borrow::Cow::Borrowed(_)
+        ));
     }
 }

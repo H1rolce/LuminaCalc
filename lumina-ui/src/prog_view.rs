@@ -57,7 +57,9 @@ const CATEGORIES: &[UnitCategory] = &[
     UnitCategory {
         ru: "Данные",
         en: "Data",
-        units: &["bit", "B", "KB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB"],
+        units: &[
+            "bit", "B", "KB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB",
+        ],
         default_from: 8,
         default_to: 3,
         default_val: "1",
@@ -164,7 +166,9 @@ impl ProgrammerView {
         let char_len = self.expr_buf.chars().count();
         let mut state = egui::text_edit::TextEditState::load(ctx, id).unwrap_or_default();
         let c = egui::text::CCursor::new(char_len);
-        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(c)));
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::one(c)));
         state.store(ctx, id);
     }
 
@@ -219,7 +223,13 @@ impl ProgrammerView {
         let mut esc_pressed = false;
         ctx.input(|i| {
             for ev in &i.events {
-                if let Event::Key { key, pressed: true, modifiers, .. } = ev {
+                if let Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } = ev
+                {
                     if let Some(r) = map_radix_switch_key(*key, *modifiers) {
                         switched_radix = Some(r);
                     } else if *key == Key::Escape
@@ -258,7 +268,13 @@ impl ProgrammerView {
 
                 for ev in old_events {
                     match ev {
-                        Event::Key { key, physical_key, pressed: true, repeat, modifiers } => {
+                        Event::Key {
+                            key,
+                            physical_key,
+                            pressed: true,
+                            repeat,
+                            modifiers,
+                        } => {
                             if map_radix_switch_key(key, modifiers).is_some() {
                                 continue;
                             }
@@ -284,7 +300,9 @@ impl ProgrammerView {
                                     continue;
                                 }
                                 if in_expr {
-                                    if let Some(c) = filter_prog_char(ch, effective_radix, true, false) {
+                                    if let Some(c) =
+                                        filter_prog_char(ch, effective_radix, true, false)
+                                    {
                                         out.push(c);
                                     }
                                 } else if is_allowed_prog_operator(ch)
@@ -339,7 +357,12 @@ impl ProgrammerView {
             let mut emitted_hex_from_key = false;
             for ev in &i.events {
                 match ev {
-                    Event::Key { key, pressed: true, modifiers, .. } => {
+                    Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => {
                         if map_radix_switch_key(*key, *modifiers).is_some() {
                             continue;
                         }
@@ -350,7 +373,11 @@ impl ProgrammerView {
                             emitted_hex_from_key = true;
                             continue;
                         }
-                        if !modifiers.ctrl && !modifiers.command && !modifiers.alt && *key == Key::Backspace {
+                        if !modifiers.ctrl
+                            && !modifiers.command
+                            && !modifiers.alt
+                            && *key == Key::Backspace
+                        {
                             back = true;
                         }
                     }
@@ -443,7 +470,10 @@ impl ProgrammerView {
         }
         let query = format!("{trimmed} {from_unit} in {to_unit}");
         let result = eval_str(&query, &Env::default()).map(|val| {
-            let shown = val.display(&FormatOptions { precision: 8, grouping: Some(' ') });
+            let shown = val.display(&FormatOptions {
+                precision: 8,
+                grouping: Some(' '),
+            });
             let plain = val.plain(8);
             (shown, plain)
         });
@@ -548,7 +578,8 @@ impl ProgrammerView {
                         .on_hover_text(tip);
                         if badge.clicked() {
                             self.active_radix = radix;
-                            ui.ctx().memory_mut(|m| m.request_focus(Self::radix_input_id(radix)));
+                            ui.ctx()
+                                .memory_mut(|m| m.request_focus(Self::radix_input_id(radix)));
                             *action = ProgAction::Copy(self.format_copy_value(radix));
                         }
 
@@ -563,7 +594,11 @@ impl ProgrammerView {
                         let resp = ui.add(
                             TextEdit::singleline(buf)
                                 .id(Self::radix_input_id(radix))
-                                .font(FontId::monospace(if radix == Radix::Bin { 13.5 } else { 16.0 }))
+                                .font(FontId::monospace(if radix == Radix::Bin {
+                                    13.5
+                                } else {
+                                    16.0
+                                }))
                                 .frame(Frame::NONE)
                                 .desired_width(input_w),
                         );
@@ -623,9 +658,24 @@ impl ProgrammerView {
                 let resp = style::paint_pill(
                     ui,
                     w.label(),
-                    if active { Palette::alpha(palette.accent, 42) } else { palette.bg_surface },
-                    if active { palette.accent } else { palette.text_secondary },
-                    Stroke::new(1.0, if active { palette.accent } else { palette.border_subtle }),
+                    if active {
+                        Palette::alpha(palette.accent, 42)
+                    } else {
+                        palette.bg_surface
+                    },
+                    if active {
+                        palette.accent
+                    } else {
+                        palette.text_secondary
+                    },
+                    Stroke::new(
+                        1.0,
+                        if active {
+                            palette.accent
+                        } else {
+                            palette.border_subtle
+                        },
+                    ),
                     11.5,
                 );
                 if resp.clicked() && !active {
@@ -636,7 +686,11 @@ impl ProgrammerView {
             }
 
             ui.add_space(6.0);
-            let sign_label = if self.reg.signed { s.prog_signed } else { s.prog_unsigned };
+            let sign_label = if self.reg.signed {
+                s.prog_signed
+            } else {
+                s.prog_unsigned
+            };
             let sign_resp = style::paint_pill(
                 ui,
                 sign_label,
@@ -673,11 +727,8 @@ impl ProgrammerView {
                 }
             }
 
-            let bin_ops: &[(&str, &str, char)] = &[
-                ("& AND", "&", '&'),
-                ("| OR", "|", '|'),
-                ("^ XOR", "^", '^'),
-            ];
+            let bin_ops: &[(&str, &str, char)] =
+                &[("& AND", "&", '&'), ("| OR", "|", '|'), ("^ XOR", "^", '^')];
             for &(lbl, tip, op) in bin_ops {
                 if ui
                     .button(egui::RichText::new(lbl).monospace().size(12.0))
@@ -743,8 +794,7 @@ impl ProgrammerView {
                         self.pending_focus_expr_end = false;
                         self.focus_expr_at_end(ui.ctx());
                     }
-                    let enter =
-                        resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     let clicked = ui
                         .button(egui::RichText::new(s.prog_apply).size(12.0))
                         .on_hover_text("Enter")
@@ -845,8 +895,8 @@ impl ProgrammerView {
                     for nib in 0..8u32 {
                         let nib_hi = hi - nib * 4;
                         let nib_lo = nib_hi - 3;
-                        let nib_x = start_x
-                            + nib as f32 * (bit_w * 4.0 + bit_gap * 3.0 + nibble_gap);
+                        let nib_x =
+                            start_x + nib as f32 * (bit_w * 4.0 + bit_gap * 3.0 + nibble_gap);
 
                         let nib_active = nib_lo < self.reg.width.bits();
                         let idx_col = if nib_active {
@@ -881,7 +931,11 @@ impl ProgrammerView {
                             let resp = ui.interact(
                                 rect,
                                 Id::unique(("bit_tile", bit)),
-                                if enabled { Sense::click_and_drag() } else { Sense::hover() },
+                                if enabled {
+                                    Sense::click_and_drag()
+                                } else {
+                                    Sense::hover()
+                                },
                             );
 
                             if enabled {
@@ -1006,10 +1060,18 @@ impl ProgrammerView {
                             } else {
                                 palette.bg_surface
                             },
-                            if active { palette.syn_unit } else { palette.text_secondary },
+                            if active {
+                                palette.syn_unit
+                            } else {
+                                palette.text_secondary
+                            },
                             Stroke::new(
                                 1.0,
-                                if active { palette.syn_unit } else { palette.border_subtle },
+                                if active {
+                                    palette.syn_unit
+                                } else {
+                                    palette.border_subtle
+                                },
                             ),
                             11.5,
                         );
@@ -1144,7 +1206,10 @@ fn is_valid_radix_digit(ch: char, radix: Radix) -> bool {
 }
 
 fn is_allowed_prog_operator(ch: char) -> bool {
-    matches!(ch, '+' | '-' | '*' | '/' | '%' | '(' | ')' | '&' | '|' | '^' | '~' | '<' | '>')
+    matches!(
+        ch,
+        '+' | '-' | '*' | '/' | '%' | '(' | ')' | '&' | '|' | '^' | '~' | '<' | '>'
+    )
 }
 
 fn filter_prog_char(
@@ -1177,9 +1242,18 @@ fn sanitize_radix_paste(raw: &str, radix: Radix, signed: bool) -> String {
         (false, trimmed)
     };
     let rest = match radix {
-        Radix::Hex => rest.strip_prefix("0x").or_else(|| rest.strip_prefix("0X")).unwrap_or(rest),
-        Radix::Bin => rest.strip_prefix("0b").or_else(|| rest.strip_prefix("0B")).unwrap_or(rest),
-        Radix::Oct => rest.strip_prefix("0o").or_else(|| rest.strip_prefix("0O")).unwrap_or(rest),
+        Radix::Hex => rest
+            .strip_prefix("0x")
+            .or_else(|| rest.strip_prefix("0X"))
+            .unwrap_or(rest),
+        Radix::Bin => rest
+            .strip_prefix("0b")
+            .or_else(|| rest.strip_prefix("0B"))
+            .unwrap_or(rest),
+        Radix::Oct => rest
+            .strip_prefix("0o")
+            .or_else(|| rest.strip_prefix("0O"))
+            .unwrap_or(rest),
         Radix::Dec => rest,
     };
     let mut out = String::with_capacity(rest.len() + usize::from(neg));
@@ -1256,8 +1330,7 @@ fn normalize_prog_expr(expr: &str, radix: Radix) -> String {
             out.push('0');
             out.push(pfx_char);
             i += 2;
-            while i < chars.len()
-                && (is_valid_radix_digit(chars[i], lit_radix) || chars[i] == '_')
+            while i < chars.len() && (is_valid_radix_digit(chars[i], lit_radix) || chars[i] == '_')
             {
                 if chars[i] != '_' {
                     out.push(chars[i].to_ascii_uppercase());
@@ -1270,7 +1343,8 @@ fn normalize_prog_expr(expr: &str, radix: Radix) -> String {
             let mut digits = String::new();
             let mut j = i;
             loop {
-                while j < chars.len() && (is_valid_radix_digit(chars[j], radix) || chars[j] == '_') {
+                while j < chars.len() && (is_valid_radix_digit(chars[j], radix) || chars[j] == '_')
+                {
                     if chars[j] != '_' {
                         digits.push(chars[j].to_ascii_uppercase());
                     }
@@ -1341,7 +1415,10 @@ mod tests {
     #[test]
     fn operators_hex_keys_and_radix_switch_hotkeys() {
         for op in "+-*/%()&|^~<>".chars() {
-            assert!(is_allowed_prog_operator(op), "operator {op} must be allowed");
+            assert!(
+                is_allowed_prog_operator(op),
+                "operator {op} must be allowed"
+            );
             for radix in [Radix::Hex, Radix::Dec, Radix::Oct, Radix::Bin] {
                 assert_eq!(filter_prog_char(op, radix, true, false), Some(op));
             }
@@ -1352,7 +1429,10 @@ mod tests {
         assert_eq!(filter_prog_char('ф', Radix::Hex, true, false), None);
 
         let none = egui::Modifiers::NONE;
-        let ctrl = egui::Modifiers { ctrl: true, ..Default::default() };
+        let ctrl = egui::Modifiers {
+            ctrl: true,
+            ..Default::default()
+        };
         assert_eq!(map_radix_switch_key(Key::F5, none), Some(Radix::Hex));
         assert_eq!(map_radix_switch_key(Key::F6, none), Some(Radix::Dec));
         assert_eq!(map_radix_switch_key(Key::F7, none), Some(Radix::Oct));
@@ -1368,20 +1448,41 @@ mod tests {
 
     #[test]
     fn paste_sanitization_and_expression_normalization() {
-        assert_eq!(sanitize_radix_paste("DAD AFFF", Radix::Hex, false), "DADAFFF");
-        assert_eq!(sanitize_radix_paste("0xde ad_be ef!!", Radix::Hex, false), "DEADBEEF");
-        assert_eq!(sanitize_radix_paste("-12 345ab", Radix::Dec, true), "-12345");
+        assert_eq!(
+            sanitize_radix_paste("DAD AFFF", Radix::Hex, false),
+            "DADAFFF"
+        );
+        assert_eq!(
+            sanitize_radix_paste("0xde ad_be ef!!", Radix::Hex, false),
+            "DEADBEEF"
+        );
+        assert_eq!(
+            sanitize_radix_paste("-12 345ab", Radix::Dec, true),
+            "-12345"
+        );
         assert_eq!(sanitize_radix_paste("0o789 12", Radix::Oct, false), "712");
-        assert_eq!(sanitize_radix_paste("0b1010 2911", Radix::Bin, false), "101011");
+        assert_eq!(
+            sanitize_radix_paste("0b1010 2911", Radix::Bin, false),
+            "101011"
+        );
 
-        assert_eq!(sanitize_prog_expr_paste("dad afff ^ 0f!!", Radix::Hex), "DAD AFFF ^ 0F");
+        assert_eq!(
+            sanitize_prog_expr_paste("dad afff ^ 0f!!", Radix::Hex),
+            "DAD AFFF ^ 0F"
+        );
 
         let mut reg = BitRegister::new(0, BitWidth::Bits64, false);
         let hex_norm = normalize_prog_expr("DAD AFFF", Radix::Hex);
-        assert_eq!(reg.eval_and_apply(&hex_norm).expect("hex paste"), 0x0DAD_AFFF);
+        assert_eq!(
+            reg.eval_and_apply(&hex_norm).expect("hex paste"),
+            0x0DAD_AFFF
+        );
 
         let xor_norm = normalize_prog_expr("(FF << 4) ^ 0F", Radix::Hex);
-        assert_eq!(reg.eval_and_apply(&xor_norm).expect("hex xor"), (0xFF << 4) ^ 0x0F);
+        assert_eq!(
+            reg.eval_and_apply(&xor_norm).expect("hex xor"),
+            (0xFF << 4) ^ 0x0F
+        );
 
         let bin_norm = normalize_prog_expr("1010 0101 & 1111 0000", Radix::Bin);
         assert_eq!(reg.eval_and_apply(&bin_norm).expect("bin and"), 0b1010_0000);
@@ -1477,7 +1578,10 @@ mod tests {
             .expect("text edit state");
         let range = state.cursor.char_range().expect("cursor range");
         assert_eq!(usize::from(range.primary.index), "0x23 ^ ".chars().count());
-        assert_eq!(usize::from(range.secondary.index), "0x23 ^ ".chars().count());
+        assert_eq!(
+            usize::from(range.secondary.index),
+            "0x23 ^ ".chars().count()
+        );
 
         view.expr_buf = "0xFF".to_owned();
         view.append_binary_op_to_expr(&ctx, '&');

@@ -173,7 +173,8 @@ impl PlotView {
 
     fn sync_params(&mut self) {
         for p in &self.params {
-            self.param_memory.insert(p.name.to_string(), (p.value, p.min, p.max));
+            self.param_memory
+                .insert(p.name.to_string(), (p.value, p.min, p.max));
         }
 
         let mut needed: Vec<Box<str>> = Vec::new();
@@ -202,13 +203,23 @@ impl PlotView {
                     .copied()
                     .unwrap_or((1.0, -5.0, 5.0));
                 let (animating, dir) = prev_anim.get(&name).copied().unwrap_or((false, 1.0));
-                ParamSlider { name, value, min, max, animating, dir }
+                ParamSlider {
+                    name,
+                    value,
+                    min,
+                    max,
+                    animating,
+                    dir,
+                }
             })
             .collect();
     }
 
     fn param_pairs(&self) -> Vec<(Box<str>, f64)> {
-        self.params.iter().map(|p| (p.name.clone(), p.value)).collect()
+        self.params
+            .iter()
+            .map(|p| (p.name.clone(), p.value))
+            .collect()
     }
 
     fn ensure_cache(&mut self, x_min: f64, x_max: f64, y_min: f64, y_max: f64) {
@@ -250,7 +261,8 @@ impl PlotView {
             }
         }
 
-        let mut snaps = find_snap_points(&active_compiled, x_min, x_max, y_min, y_max, 360, &params);
+        let mut snaps =
+            find_snap_points(&active_compiled, x_min, x_max, y_min, y_max, 360, &params);
         for sp in &mut snaps {
             if let Some(&orig) = active_indices.get(sp.curve_a) {
                 sp.curve_a = orig;
@@ -305,22 +317,14 @@ impl PlotView {
         }
     }
 
-    pub fn show(
-        &mut self,
-        ui: &mut Ui,
-        lang: Lang,
-        palette: &Palette,
-    ) -> (PlotAction, bool) {
+    pub fn show(&mut self, ui: &mut Ui, lang: Lang, palette: &Palette) -> (PlotAction, bool) {
         let s = tr(lang);
         self.advance_animations(ui.ctx());
 
         let avail = ui.available_rect_before_wrap();
         let side_w = (avail.width() * 0.31).clamp(245.0, 340.0);
         let side_rect = Rect::from_min_size(avail.min, Vec2::new(side_w, avail.height()));
-        let canvas_rect = Rect::from_min_max(
-            Pos2::new(side_rect.right(), avail.top()),
-            avail.max,
-        );
+        let canvas_rect = Rect::from_min_max(Pos2::new(side_rect.right(), avail.top()), avail.max);
 
         let dirty_state = self.show_sidebar(ui, side_rect, lang, s, palette);
         let action = self.show_canvas(ui, canvas_rect, s, palette);
@@ -338,43 +342,58 @@ impl PlotView {
     ) -> bool {
         let mut dirty_state = false;
 
-        ui.painter().rect_filled(side_rect, CornerRadius::ZERO, palette.bg_mantle);
-        style::hairline_v(ui.painter(), side_rect, side_rect.right(), palette.border_subtle);
+        ui.painter()
+            .rect_filled(side_rect, CornerRadius::ZERO, palette.bg_mantle);
+        style::hairline_v(
+            ui.painter(),
+            side_rect,
+            side_rect.right(),
+            palette.border_subtle,
+        );
 
-        ui.scope_builder(egui::UiBuilder::new().max_rect(side_rect.shrink(10.0)), |ui| {
-            ScrollArea::vertical()
-                .id_salt("plot_sidebar_scroll")
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    if self.show_curves_section(ui, lang, s, palette) {
-                        dirty_state = true;
-                    }
-
-                    ui.add_space(10.0);
-                    style::hairline_h(ui, palette.border_subtle);
-                    ui.add_space(8.0);
-
-                    if self.show_params_section(ui, s, palette) {
-                        dirty_state = true;
-                    }
-
-                    ui.add_space(10.0);
-                    style::hairline_h(ui, palette.border_subtle);
-                    ui.add_space(8.0);
-
-                    ui.horizontal(|ui| {
-                        let snap_resp = ui.checkbox(&mut self.snap_enabled, s.plot_snap_toggle);
-                        if snap_resp.changed() {
+        ui.scope_builder(
+            egui::UiBuilder::new().max_rect(side_rect.shrink(10.0)),
+            |ui| {
+                ScrollArea::vertical()
+                    .id_salt("plot_sidebar_scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        if self.show_curves_section(ui, lang, s, palette) {
                             dirty_state = true;
                         }
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button(egui::RichText::new(s.plot_reset_view).size(12.0)).clicked() {
-                                self.reset_requested = true;
+
+                        ui.add_space(10.0);
+                        style::hairline_h(ui, palette.border_subtle);
+                        ui.add_space(8.0);
+
+                        if self.show_params_section(ui, s, palette) {
+                            dirty_state = true;
+                        }
+
+                        ui.add_space(10.0);
+                        style::hairline_h(ui, palette.border_subtle);
+                        ui.add_space(8.0);
+
+                        ui.horizontal(|ui| {
+                            let snap_resp = ui.checkbox(&mut self.snap_enabled, s.plot_snap_toggle);
+                            if snap_resp.changed() {
+                                dirty_state = true;
                             }
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if ui
+                                        .button(egui::RichText::new(s.plot_reset_view).size(12.0))
+                                        .clicked()
+                                    {
+                                        self.reset_requested = true;
+                                    }
+                                },
+                            );
                         });
                     });
-                });
-        });
+            },
+        );
 
         dirty_state
     }
@@ -565,7 +584,11 @@ impl PlotView {
                             } else {
                                 palette.bg_elevated
                             },
-                            if p.animating { palette.accent } else { palette.text_secondary },
+                            if p.animating {
+                                palette.accent
+                            } else {
+                                palette.text_secondary
+                            },
                             Stroke::new(1.0, palette.border_subtle),
                             10.5,
                         );
@@ -623,11 +646,8 @@ impl PlotView {
                     }
 
                     ui.horizontal(|ui| {
-                        let dmin = ui.add(
-                            egui::DragValue::new(&mut p.min)
-                                .speed(0.2)
-                                .max_decimals(2),
-                        );
+                        let dmin =
+                            ui.add(egui::DragValue::new(&mut p.min).speed(0.2).max_decimals(2));
                         if dmin.changed() {
                             if p.min >= p.max {
                                 p.max = p.min + 1.0;
@@ -636,11 +656,8 @@ impl PlotView {
                             param_changed = true;
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let dmax = ui.add(
-                                egui::DragValue::new(&mut p.max)
-                                    .speed(0.2)
-                                    .max_decimals(2),
-                            );
+                            let dmax =
+                                ui.add(egui::DragValue::new(&mut p.max).speed(0.2).max_decimals(2));
                             if dmax.changed() {
                                 if p.max <= p.min {
                                     p.min = p.max - 1.0;
@@ -714,11 +731,7 @@ impl PlotView {
                     for sc in &cache.curves {
                         let col = palette.plot_colors[sc.color_idx % palette.plot_colors.len()];
                         for (seg_idx, seg) in sc.segments.iter().enumerate() {
-                            let label = if seg_idx == 0 {
-                                sc.name.as_str()
-                            } else {
-                                ""
-                            };
+                            let label = if seg_idx == 0 { sc.name.as_str() } else { "" };
                             plot_ui.line(
                                 Line::new(label, PlotPoints::Borrowed(seg))
                                     .color(col)
@@ -749,10 +762,13 @@ impl PlotView {
                         }
                         if !cache.snap_points_other.is_empty() {
                             plot_ui.points(
-                                Points::new("extrema", PlotPoints::Borrowed(&cache.snap_points_other))
-                                    .color(Palette::alpha(palette.accent_alt, 200))
-                                    .radius(3.8)
-                                    .shape(MarkerShape::Circle),
+                                Points::new(
+                                    "extrema",
+                                    PlotPoints::Borrowed(&cache.snap_points_other),
+                                )
+                                .color(Palette::alpha(palette.accent_alt, 200))
+                                .radius(3.8)
+                                .shape(MarkerShape::Circle),
                             );
                         }
                     }
@@ -764,7 +780,8 @@ impl PlotView {
                         if snap_enabled {
                             let mut best_dist = 20.0f32;
                             for sp in &cache.snaps {
-                                let sp_screen = transform.position_from_point(&PlotPoint::new(sp.x, sp.y));
+                                let sp_screen =
+                                    transform.position_from_point(&PlotPoint::new(sp.x, sp.y));
                                 let dist = sp_screen.distance(ptr_screen);
                                 if dist < best_dist {
                                     best_dist = dist;
@@ -780,15 +797,22 @@ impl PlotView {
                                     continue;
                                 }
                                 if let Ok(compiled) = &c.compiled {
-                                    let y = eval_f64(&compiled.expr, &compiled.indep, ptr_plot.x, &params_snapshot);
+                                    let y = eval_f64(
+                                        &compiled.expr,
+                                        &compiled.indep,
+                                        ptr_plot.x,
+                                        &params_snapshot,
+                                    );
                                     if y.is_finite() {
-                                        let pt_screen =
-                                            transform.position_from_point(&PlotPoint::new(ptr_plot.x, y));
+                                        let pt_screen = transform
+                                            .position_from_point(&PlotPoint::new(ptr_plot.x, y));
                                         let dy = (pt_screen.y - ptr_screen.y).abs();
                                         if dy < best_dy {
                                             best_dy = dy;
-                                            let col = palette.plot_colors[c.color_idx % palette.plot_colors.len()];
-                                            hovered_curve_pt = Some((ptr_plot.x, y, pt_screen, col));
+                                            let col = palette.plot_colors
+                                                [c.color_idx % palette.plot_colors.len()];
+                                            hovered_curve_pt =
+                                                Some((ptr_plot.x, y, pt_screen, col));
                                         }
                                     }
                                 }
@@ -826,7 +850,15 @@ impl PlotView {
 
             let coords = format!("({}, {})", fmt_coord(sp.x), fmt_coord(sp.y));
             let title = format!("{kind_label}  {coords}");
-            paint_coord_badge(&overlay, screen_pos, canvas_rect, &title, Some(s.plot_click_copy_coords), accent, palette);
+            paint_coord_badge(
+                &overlay,
+                screen_pos,
+                canvas_rect,
+                &title,
+                Some(s.plot_click_copy_coords),
+                accent,
+                palette,
+            );
 
             if plot_clicked {
                 action = PlotAction::Copy(coords);
@@ -835,7 +867,15 @@ impl PlotView {
             overlay.circle_filled(screen_pos, 8.0, Palette::alpha(col, 50));
             overlay.circle_filled(screen_pos, 4.2, col);
             let coords = format!("({}, {})", fmt_coord(x), fmt_coord(y));
-            paint_coord_badge(&overlay, screen_pos, canvas_rect, &coords, None, col, palette);
+            paint_coord_badge(
+                &overlay,
+                screen_pos,
+                canvas_rect,
+                &coords,
+                None,
+                col,
+                palette,
+            );
 
             if plot_clicked {
                 action = PlotAction::Copy(coords);
@@ -867,11 +907,21 @@ fn paint_coord_badge(
     accent: Color32,
     palette: &Palette,
 ) {
-    let g_main = painter.layout_no_wrap(main.to_owned(), FontId::monospace(12.5), palette.text_primary);
-    let g_sub = sub.map(|t| painter.layout_no_wrap(t.to_owned(), FontId::proportional(10.5), palette.text_muted));
+    let g_main = painter.layout_no_wrap(
+        main.to_owned(),
+        FontId::monospace(12.5),
+        palette.text_primary,
+    );
+    let g_sub = sub.map(|t| {
+        painter.layout_no_wrap(t.to_owned(), FontId::proportional(10.5), palette.text_muted)
+    });
 
     let pad = Vec2::new(10.0, 6.0);
-    let w = g_main.size().x.max(g_sub.as_ref().map_or(0.0, |g| g.size().x)) + pad.x * 2.0;
+    let w = g_main
+        .size()
+        .x
+        .max(g_sub.as_ref().map_or(0.0, |g| g.size().x))
+        + pad.x * 2.0;
     let h = g_main.size().y + g_sub.as_ref().map_or(0.0, |g| g.size().y + 2.0) + pad.y * 2.0;
 
     let mut pos = Pos2::new(anchor.x + 14.0, anchor.y - h - 10.0);
@@ -890,10 +940,17 @@ fn paint_coord_badge(
         Stroke::new(1.0, Palette::alpha(accent, 175)),
         egui::StrokeKind::Inside,
     );
-    painter.galley(Pos2::new(rect.left() + pad.x, rect.top() + pad.y), g_main.clone(), palette.text_primary);
+    painter.galley(
+        Pos2::new(rect.left() + pad.x, rect.top() + pad.y),
+        g_main.clone(),
+        palette.text_primary,
+    );
     if let Some(gs) = g_sub {
         painter.galley(
-            Pos2::new(rect.left() + pad.x, rect.top() + pad.y + g_main.size().y + 2.0),
+            Pos2::new(
+                rect.left() + pad.x,
+                rect.top() + pad.y + g_main.size().y + 2.0,
+            ),
             gs,
             palette.text_muted,
         );

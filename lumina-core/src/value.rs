@@ -10,12 +10,25 @@ pub struct UnitHint {
 
 impl UnitHint {
     pub fn atom(name: &str, factor: Decimal, offset: Decimal) -> Self {
-        Self { parts: vec![(name.into(), 1)], factor, offset }
+        Self {
+            parts: vec![(name.into(), 1)],
+            factor,
+            offset,
+        }
     }
 
     pub fn powi(&self, n: i8, factor: Decimal) -> Self {
-        let parts = self.parts.iter().map(|(a, e)| (a.clone(), e.saturating_mul(n))).filter(|p| p.1 != 0).collect();
-        Self { parts, factor, offset: Decimal::ZERO }
+        let parts = self
+            .parts
+            .iter()
+            .map(|(a, e)| (a.clone(), e.saturating_mul(n)))
+            .filter(|p| p.1 != 0)
+            .collect();
+        Self {
+            parts,
+            factor,
+            offset: Decimal::ZERO,
+        }
     }
 
     pub fn merge(&self, other: &UnitHint, sign: i8, factor: Decimal) -> Self {
@@ -28,7 +41,11 @@ impl UnitHint {
             }
         }
         parts.retain(|p| p.1 != 0);
-        Self { parts, factor, offset: Decimal::ZERO }
+        Self {
+            parts,
+            factor,
+            offset: Decimal::ZERO,
+        }
     }
 
     pub fn label(&self) -> String {
@@ -37,7 +54,12 @@ impl UnitHint {
             self.parts
                 .iter()
                 .filter(|p| filter(p.1))
-                .map(|(a, e)| format!("{a}{}", superscript(if neg { e.saturating_neg() } else { *e })))
+                .map(|(a, e)| {
+                    format!(
+                        "{a}{}",
+                        superscript(if neg { e.saturating_neg() } else { *e })
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join("·")
         };
@@ -103,6 +125,7 @@ impl Notation {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Value {
     pub si: Decimal,
+    pub approx_f64: Option<f64>,
     pub dim: Dim,
     pub unit: Option<Box<UnitHint>>,
     pub notation: Notation,
@@ -112,12 +135,72 @@ pub struct Value {
 impl Value {
     #[inline]
     pub fn num(d: Decimal) -> Self {
-        Self { si: d, dim: Dim::NONE, unit: None, notation: Notation::Auto, bare_unit: false }
+        Self {
+            si: d,
+            approx_f64: None,
+            dim: Dim::NONE,
+            unit: None,
+            notation: Notation::Auto,
+            bare_unit: false,
+        }
+    }
+
+    #[inline]
+    pub fn num_f64(f: f64) -> Self {
+        if f == 0.0 {
+            return Self::num(Decimal::ZERO);
+        }
+        Self {
+            si: Decimal::from_f64(f).unwrap_or(Decimal::ZERO),
+            approx_f64: Some(f),
+            dim: Dim::NONE,
+            unit: None,
+            notation: Notation::Auto,
+            bare_unit: false,
+        }
+    }
+
+    #[inline]
+    pub fn is_approx(&self) -> bool {
+        self.approx_f64.is_some()
+    }
+
+    #[inline]
+    pub fn is_zero_val(&self) -> bool {
+        match self.approx_f64 {
+            Some(f) => f == 0.0,
+            None => self.si.is_zero(),
+        }
+    }
+
+    #[inline]
+    pub fn negate(&mut self) {
+        self.si = if self.si.is_zero() {
+            Decimal::ZERO
+        } else {
+            -self.si
+        };
+        if let Some(f) = &mut self.approx_f64 {
+            *f = if *f == 0.0 { 0.0 } else { -*f };
+        }
     }
 
     #[inline]
     pub fn is_dimensionless(&self) -> bool {
         self.dim.is_none()
+    }
+
+    pub fn display_f64_magnitude(&self) -> Option<f64> {
+        let raw = self.approx_f64?;
+        let res = match &self.unit {
+            Some(h) => {
+                let fac = h.factor.to_f64().unwrap_or(1.0);
+                let off = h.offset.to_f64().unwrap_or(0.0);
+                if fac != 0.0 { (raw / fac) - off } else { raw }
+            }
+            None => raw,
+        };
+        Some(if res == 0.0 { 0.0 } else { res })
     }
 
     pub fn display_magnitude(&self) -> Decimal {
@@ -129,7 +212,8 @@ impl Value {
                     .or_else(|| v.round_dp(20).checked_sub(h.offset))
                     .unwrap_or(v);
                 if !h.offset.is_zero()
-                    && let Some(eps) = Decimal::new(1, 22).checked_mul(h.offset.abs().max(Decimal::ONE))
+                    && let Some(eps) =
+                        Decimal::new(1, 22).checked_mul(h.offset.abs().max(Decimal::ONE))
                     && res.abs() < eps
                 {
                     return Decimal::ZERO;
@@ -151,17 +235,33 @@ impl Value {
 
     #[inline]
     pub fn to_f64(&self) -> f64 {
-        self.si.to_f64().unwrap_or(f64::NAN)
+        self.approx_f64
+            .unwrap_or_else(|| self.si.to_f64().unwrap_or(f64::NAN))
+    }
+
+    pub fn format_engineering_value(&self, sig: u32) -> String {
+        let f = self
+            .display_f64_magnitude()
+            .unwrap_or_else(|| self.display_magnitude().to_f64().unwrap_or(0.0));
+        format_engineering_f64(f, sig)
     }
 
     pub fn display(&self, opts: &FormatOptions) -> String {
-        let mag = self.display_magnitude();
-        let mut s = match self.notation {
-            Notation::Radix(r) if r != Radix::Dec => {
-                format_radix(mag, r, opts.grouping.is_some()).unwrap_or_else(|| format_decimal(mag, opts))
+        let mut s = if let Some(f) = self.display_f64_magnitude() {
+            match self.notation {
+                Notation::Sci => format_sci_f64(f, opts.precision),
+                _ => format_f64_auto(f, opts),
             }
-            Notation::Sci => format_sci(mag, opts.precision),
-            _ => format_decimal(mag, opts),
+        } else {
+            let mag = self.display_magnitude();
+            match self.notation {
+                Notation::Radix(r) if r != Radix::Dec => {
+                    format_radix(mag, r, opts.grouping.is_some())
+                        .unwrap_or_else(|| format_decimal(mag, opts))
+                }
+                Notation::Sci => format_sci(mag, opts.precision),
+                _ => format_decimal(mag, opts),
+            }
         };
         if let Some(label) = self.unit_label()
             && !label.is_empty()
@@ -175,7 +275,10 @@ impl Value {
     }
 
     pub fn plain(&self, precision: u32) -> String {
-        self.display(&FormatOptions { precision, grouping: None })
+        self.display(&FormatOptions {
+            precision,
+            grouping: None,
+        })
     }
 }
 
@@ -187,7 +290,10 @@ pub struct FormatOptions {
 
 impl Default for FormatOptions {
     fn default() -> Self {
-        Self { precision: 10, grouping: Some(' ') }
+        Self {
+            precision: 10,
+            grouping: Some(' '),
+        }
     }
 }
 
@@ -210,8 +316,12 @@ pub fn format_decimal(d: Decimal, opts: &FormatOptions) -> String {
     }
     let raw = r.to_string();
     let Some(sep) = opts.grouping else { return raw };
-    let (sign, rest) = raw.strip_prefix('-').map_or(("", raw.as_str()), |r| ("-", r));
-    let (int, frac) = rest.split_once('.').map_or((rest, None), |(i, f)| (i, Some(f)));
+    let (sign, rest) = raw
+        .strip_prefix('-')
+        .map_or(("", raw.as_str()), |r| ("-", r));
+    let (int, frac) = rest
+        .split_once('.')
+        .map_or((rest, None), |(i, f)| (i, Some(f)));
     let mut out = String::with_capacity(raw.len() + int.len() / 3 * sep.len_utf8());
     out.push_str(sign);
     let len = int.len();
@@ -229,17 +339,41 @@ pub fn format_decimal(d: Decimal, opts: &FormatOptions) -> String {
 }
 
 pub fn format_sci(d: Decimal, sig: u32) -> String {
-    let f = d.to_f64().unwrap_or(0.0);
-    if f == 0.0 {
+    format_sci_f64(d.to_f64().unwrap_or(0.0), sig)
+}
+
+pub fn format_sci_f64(f: f64, sig: u32) -> String {
+    if f == 0.0 || !f.is_finite() {
         return "0".to_owned();
     }
     let s = format!("{:.*e}", sig.min(15) as usize, f);
     match s.split_once('e') {
         Some((mant, exp)) => {
-            let mant = if mant.contains('.') { mant.trim_end_matches('0').trim_end_matches('.') } else { mant };
+            let mant = if mant.contains('.') {
+                mant.trim_end_matches('0').trim_end_matches('.')
+            } else {
+                mant
+            };
             format!("{mant}e{exp}")
         }
         None => s,
+    }
+}
+
+fn format_f64_auto(f: f64, opts: &FormatOptions) -> String {
+    if f == 0.0 || !f.is_finite() {
+        return "0".to_owned();
+    }
+    let prec = opts.precision.min(12);
+    let abs = f.abs();
+    let tiny = 10f64.powi(-(prec as i32));
+    if abs >= 1e15 || abs < tiny {
+        return format_sci_f64(f, prec);
+    }
+    if let Some(d) = Decimal::from_f64(f) {
+        format_decimal(d, opts)
+    } else {
+        format_sci_f64(f, prec)
     }
 }
 
@@ -326,7 +460,10 @@ pub fn decimal_to_fraction(d: Decimal, max_den: i64) -> Option<(i64, i64)> {
 }
 
 pub fn format_engineering(d: Decimal, sig: u32) -> String {
-    let f = d.to_f64().unwrap_or(0.0);
+    format_engineering_f64(d.to_f64().unwrap_or(0.0), sig)
+}
+
+pub fn format_engineering_f64(f: f64, sig: u32) -> String {
     if f == 0.0 || !f.is_finite() {
         return "0".to_owned();
     }
@@ -343,9 +480,30 @@ pub fn format_engineering(d: Decimal, sig: u32) -> String {
     if eng_exp == 0 {
         clean.to_owned()
     } else {
-        let sup = crate::units::superscript(eng_exp.clamp(-127, 127) as i8);
+        let sup = format_superscript_i32(eng_exp);
         format!("{clean}×10{sup}")
     }
+}
+
+fn format_superscript_i32(n: i32) -> String {
+    let mut out = String::new();
+    for ch in n.to_string().chars() {
+        out.push(match ch {
+            '-' => '⁻',
+            '0' => '⁰',
+            '1' => '¹',
+            '2' => '²',
+            '3' => '³',
+            '4' => '⁴',
+            '5' => '⁵',
+            '6' => '⁶',
+            '7' => '⁷',
+            '8' => '⁸',
+            '9' => '⁹',
+            other => other,
+        });
+    }
+    out
 }
 
 #[cfg(test)]
@@ -381,10 +539,22 @@ mod tests {
 
     #[test]
     fn radix() {
-        assert_eq!(format_radix(d("255"), Radix::Hex, false).as_deref(), Some("0xFF"));
-        assert_eq!(format_radix(d("10"), Radix::Bin, false).as_deref(), Some("0b1010"));
-        assert_eq!(format_radix(d("-8"), Radix::Oct, false).as_deref(), Some("-0o10"));
-        assert_eq!(format_radix(d("170"), Radix::Bin, true).as_deref(), Some("0b1010 1010"));
+        assert_eq!(
+            format_radix(d("255"), Radix::Hex, false).as_deref(),
+            Some("0xFF")
+        );
+        assert_eq!(
+            format_radix(d("10"), Radix::Bin, false).as_deref(),
+            Some("0b1010")
+        );
+        assert_eq!(
+            format_radix(d("-8"), Radix::Oct, false).as_deref(),
+            Some("-0o10")
+        );
+        assert_eq!(
+            format_radix(d("170"), Radix::Bin, true).as_deref(),
+            Some("0b1010 1010")
+        );
         assert_eq!(format_radix(d("1.5"), Radix::Hex, false), None);
     }
 

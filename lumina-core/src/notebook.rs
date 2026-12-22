@@ -94,7 +94,8 @@ impl Notebook {
     }
 
     pub fn sync(&mut self, text: &str) -> bool {
-        if text == self.raw_text && (!self.lines.is_empty() || text.is_empty() && self.version > 0) {
+        if text == self.raw_text && (!self.lines.is_empty() || text.is_empty() && self.version > 0)
+        {
             return false;
         }
 
@@ -158,7 +159,11 @@ impl Notebook {
                         }
                     }
                 }
-                Ok(Stmt::Assign { name, name_span, value }) => {
+                Ok(Stmt::Assign {
+                    name,
+                    name_span,
+                    value,
+                }) => {
                     if eval::constant(name).is_some() || eval::special(name).is_some() {
                         env.lines.push(None);
                         LineOutput::Error(CalcError::new(
@@ -261,7 +266,10 @@ avg
         let nb = Notebook::from_text("pi = 3\n2 * pi");
         assert!(matches!(
             nb.lines()[0].output,
-            LineOutput::Error(CalcError { kind: ErrorKind::BadAssignment(_), .. })
+            LineOutput::Error(CalcError {
+                kind: ErrorKind::BadAssignment(_),
+                ..
+            })
         ));
         assert!(nb.lines()[1].output.value().is_some());
     }
@@ -274,7 +282,10 @@ avg
         assert_eq!(nb.version(), v1);
         assert!(nb.sync("1 + 2\n3 * 5"));
         assert_eq!(nb.version(), v1 + 1);
-        assert_eq!(nb.lines()[1].output.value().map(|v| v.plain(4)).as_deref(), Some("15"));
+        assert_eq!(
+            nb.lines()[1].output.value().map(|v| v.plain(4)).as_deref(),
+            Some("15")
+        );
     }
 
     #[test]
@@ -284,7 +295,10 @@ avg
         assert_eq!(nb.lines().len(), 2);
         assert_eq!(nb.lines()[0].byte_start, 0);
         assert_eq!(nb.lines()[1].byte_start, "а = 5\r\n".len());
-        assert_eq!(nb.lines()[1].output.value().map(|v| v.plain(4)).as_deref(), Some("10"));
+        assert_eq!(
+            nb.lines()[1].output.value().map(|v| v.plain(4)).as_deref(),
+            Some("10")
+        );
     }
 
     #[test]

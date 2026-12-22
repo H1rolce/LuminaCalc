@@ -35,7 +35,10 @@ fn is_angle_unit(name: &str) -> bool {
 
 pub fn compile_plot(src: &str) -> CalcResult<CompiledPlot> {
     let raw_toks = lex(src);
-    let toks: Vec<_> = raw_toks.into_iter().filter(|t| t.tok != Tok::Comment).collect();
+    let toks: Vec<_> = raw_toks
+        .into_iter()
+        .filter(|t| t.tok != Tok::Comment)
+        .collect();
     if toks.is_empty() {
         return Err(CalcError::new(ErrorKind::UnexpectedEnd, 0..src.len()));
     }
@@ -54,9 +57,7 @@ pub fn compile_plot(src: &str) -> CalcResult<CompiledPlot> {
             indep = var.into();
         }
         skip = 5;
-    } else if toks.len() >= 2
-        && matches!(toks[0].tok, Tok::Ident(_))
-        && toks[1].tok == Tok::Assign
+    } else if toks.len() >= 2 && matches!(toks[0].tok, Tok::Ident(_)) && toks[1].tok == Tok::Assign
     {
         skip = 2;
     }
@@ -64,7 +65,11 @@ pub fn compile_plot(src: &str) -> CalcResult<CompiledPlot> {
     let expr = parse_expr(&toks[skip..], src.len())?;
     let mut params = Vec::new();
     collect_params(&expr, &indep, &mut params);
-    Ok(CompiledPlot { expr, indep, params })
+    Ok(CompiledPlot {
+        expr,
+        indep,
+        params,
+    })
 }
 
 fn push_unique(out: &mut Vec<Box<str>>, name: &str) {
@@ -84,7 +89,7 @@ fn collect_params_depth(expr: &Expr, indep: &str, out: &mut Vec<Box<str>>, depth
         return;
     }
     match &expr.kind {
-        ExprKind::Number(_, _) | ExprKind::LineRef(_) => {}
+        ExprKind::Number(_, _) | ExprKind::Float(_) | ExprKind::LineRef(_) => {}
         ExprKind::Ident(name) => {
             if name.as_ref() != indep
                 && eval::constant(name).is_none()
@@ -94,7 +99,9 @@ fn collect_params_depth(expr: &Expr, indep: &str, out: &mut Vec<Box<str>>, depth
                 push_unique(out, name);
             }
         }
-        ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) => collect_params_depth(a, indep, out, depth + 1),
+        ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) => {
+            collect_params_depth(a, indep, out, depth + 1)
+        }
         ExprKind::Binary(_, a, b) => {
             collect_params_depth(a, indep, out, depth + 1);
             collect_params_depth(b, indep, out, depth + 1);
@@ -118,7 +125,10 @@ fn collect_params_depth(expr: &Expr, indep: &str, out: &mut Vec<Box<str>>, depth
 
 #[inline]
 fn lookup_param(name: &str, params: &[(Box<str>, f64)]) -> Option<f64> {
-    params.iter().find(|(k, _)| k.as_ref() == name).map(|(_, v)| *v)
+    params
+        .iter()
+        .find(|(k, _)| k.as_ref() == name)
+        .map(|(_, v)| *v)
 }
 
 #[inline]
@@ -135,12 +145,19 @@ pub fn eval_f64(expr: &Expr, indep: &str, x: f64, params: &[(Box<str>, f64)]) ->
     eval_f64_depth(expr, indep, x, params, 0)
 }
 
-fn eval_f64_depth(expr: &Expr, indep: &str, x: f64, params: &[(Box<str>, f64)], depth: usize) -> f64 {
+fn eval_f64_depth(
+    expr: &Expr,
+    indep: &str,
+    x: f64,
+    params: &[(Box<str>, f64)],
+    depth: usize,
+) -> f64 {
     if depth >= MAX_PLOT_DEPTH {
         return f64::NAN;
     }
     match &expr.kind {
         ExprKind::Number(d, _) => d.to_f64().unwrap_or(f64::NAN),
+        ExprKind::Float(f) => *f,
         ExprKind::LineRef(_) => f64::NAN,
         ExprKind::Ident(name) => {
             if name.as_ref() == indep {
@@ -216,8 +233,14 @@ fn eval_f64_depth(expr: &Expr, indep: &str, x: f64, params: &[(Box<str>, f64)], 
                 }
                 return f64::NAN;
             };
-            let a0 = || args.first().map_or(f64::NAN, |e| eval_f64_depth(e, indep, x, params, depth + 1));
-            let a1 = || args.get(1).map_or(f64::NAN, |e| eval_f64_depth(e, indep, x, params, depth + 1));
+            let a0 = || {
+                args.first()
+                    .map_or(f64::NAN, |e| eval_f64_depth(e, indep, x, params, depth + 1))
+            };
+            let a1 = || {
+                args.get(1)
+                    .map_or(f64::NAN, |e| eval_f64_depth(e, indep, x, params, depth + 1))
+            };
             match canon {
                 "sqrt" => a0().sqrt(),
                 "cbrt" => a0().cbrt(),
@@ -342,7 +365,13 @@ pub fn sample_curve(
     segments
 }
 
-fn bisect(f: impl Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64, iters: usize) -> Option<f64> {
+fn bisect(
+    f: impl Fn(f64) -> f64,
+    mut a: f64,
+    mut b: f64,
+    mut fa: f64,
+    iters: usize,
+) -> Option<f64> {
     for _ in 0..iters {
         let m = 0.5 * (a + b);
         let fm = f(m);
@@ -390,9 +419,9 @@ fn push_snap_dedup(out: &mut Vec<SnapPoint>, pt: SnapPoint, eps_x: f64, eps_y: f
     if !pt.x.is_finite() || !pt.y.is_finite() {
         return;
     }
-    let dup = out.iter().any(|p| {
-        p.kind == pt.kind && (p.x - pt.x).abs() <= eps_x && (p.y - pt.y).abs() <= eps_y
-    });
+    let dup = out
+        .iter()
+        .any(|p| p.kind == pt.kind && (p.x - pt.x).abs() <= eps_x && (p.y - pt.y).abs() <= eps_y);
     if !dup {
         out.push(pt);
     }
@@ -442,9 +471,24 @@ pub fn find_snap_points(
         if x_min <= 0.0 && 0.0 <= x_max {
             let y0 = f(0.0);
             if y0.is_finite() && y0 >= y_min && y0 <= y_max {
-                let kind = if y0.abs() < root_tol { SnapKind::Root } else { SnapKind::YIntercept };
+                let kind = if y0.abs() < root_tol {
+                    SnapKind::Root
+                } else {
+                    SnapKind::YIntercept
+                };
                 let y = if kind == SnapKind::Root { 0.0 } else { y0 };
-                push_snap_dedup(&mut out, SnapPoint { kind, x: 0.0, y, curve_a: ci, curve_b: None }, eps_x, eps_y);
+                push_snap_dedup(
+                    &mut out,
+                    SnapPoint {
+                        kind,
+                        x: 0.0,
+                        y,
+                        curve_a: ci,
+                        curve_b: None,
+                    },
+                    eps_x,
+                    eps_y,
+                );
             }
         }
 
@@ -458,7 +502,13 @@ pub fn find_snap_points(
             if y0 == 0.0 {
                 push_snap_dedup(
                     &mut out,
-                    SnapPoint { kind: SnapKind::Root, x: x0, y: 0.0, curve_a: ci, curve_b: None },
+                    SnapPoint {
+                        kind: SnapKind::Root,
+                        x: x0,
+                        y: 0.0,
+                        curve_a: ci,
+                        curve_b: None,
+                    },
                     eps_x,
                     eps_y,
                 );
@@ -468,7 +518,13 @@ pub fn find_snap_points(
             {
                 push_snap_dedup(
                     &mut out,
-                    SnapPoint { kind: SnapKind::Root, x: rx, y: 0.0, curve_a: ci, curve_b: None },
+                    SnapPoint {
+                        kind: SnapKind::Root,
+                        x: rx,
+                        y: 0.0,
+                        curve_a: ci,
+                        curve_b: None,
+                    },
                     eps_x,
                     eps_y,
                 );
@@ -503,14 +559,26 @@ pub fn find_snap_points(
             if ey.abs() < root_tol {
                 push_snap_dedup(
                     &mut out,
-                    SnapPoint { kind: SnapKind::Root, x: ex, y: 0.0, curve_a: ci, curve_b: None },
+                    SnapPoint {
+                        kind: SnapKind::Root,
+                        x: ex,
+                        y: 0.0,
+                        curve_a: ci,
+                        curve_b: None,
+                    },
                     eps_x,
                     eps_y,
                 );
             } else {
                 push_snap_dedup(
                     &mut out,
-                    SnapPoint { kind: SnapKind::Extremum, x: ex, y: ey, curve_a: ci, curve_b: None },
+                    SnapPoint {
+                        kind: SnapKind::Extremum,
+                        x: ex,
+                        y: ey,
+                        curve_a: ci,
+                        curve_b: None,
+                    },
                     eps_x,
                     eps_y,
                 );
@@ -597,33 +665,47 @@ mod tests {
         let p2 = compile_plot("y = x - 2").expect("p2");
         let pts = find_snap_points(&[&p1, &p2], -5.0, 5.0, -6.0, 10.0, 400, &[]);
 
-        assert!(pts.iter().any(|p| p.kind == SnapKind::Root && (p.x + 2.0).abs() < 1e-4));
-        assert!(pts.iter().any(|p| p.kind == SnapKind::Root && (p.x - 2.0).abs() < 1e-4));
-        assert!(pts
-            .iter()
-            .any(|p| p.kind == SnapKind::Extremum && p.x.abs() < 1e-3 && (p.y + 4.0).abs() < 1e-3));
-        assert!(pts
-            .iter()
-            .any(|p| p.kind == SnapKind::Intersection && (p.x + 1.0).abs() < 1e-4 && (p.y + 3.0).abs() < 1e-4));
-        assert!(pts
-            .iter()
-            .any(|p| p.kind == SnapKind::Intersection && (p.x - 2.0).abs() < 1e-4 && p.y.abs() < 1e-4));
+        assert!(
+            pts.iter()
+                .any(|p| p.kind == SnapKind::Root && (p.x + 2.0).abs() < 1e-4)
+        );
+        assert!(
+            pts.iter()
+                .any(|p| p.kind == SnapKind::Root && (p.x - 2.0).abs() < 1e-4)
+        );
+        assert!(
+            pts.iter().any(|p| p.kind == SnapKind::Extremum
+                && p.x.abs() < 1e-3
+                && (p.y + 4.0).abs() < 1e-3)
+        );
+        assert!(pts.iter().any(|p| p.kind == SnapKind::Intersection
+            && (p.x + 1.0).abs() < 1e-4
+            && (p.y + 3.0).abs() < 1e-4));
+        assert!(pts.iter().any(|p| p.kind == SnapKind::Intersection
+            && (p.x - 2.0).abs() < 1e-4
+            && p.y.abs() < 1e-4));
     }
 
     #[test]
     fn finds_tangential_root() {
         let p = compile_plot("y = (x - 1.5)^2").expect("p");
         let pts = find_snap_points(&[&p], -2.0, 4.0, -1.0, 5.0, 400, &[]);
-        assert!(pts
-            .iter()
-            .any(|pt| pt.kind == SnapKind::Root && (pt.x - 1.5).abs() < 1e-3 && pt.y.abs() < 1e-4));
+        assert!(
+            pts.iter().any(|pt| pt.kind == SnapKind::Root
+                && (pt.x - 1.5).abs() < 1e-3
+                && pt.y.abs() < 1e-4)
+        );
     }
 
     #[test]
     fn asymptote_splits_curve_without_fake_root() {
         let p = compile_plot("1 / x").expect("1/x");
         let segs = sample_curve(&p, -5.0, 5.0, 10.0, 400, &[]);
-        assert!(segs.len() >= 2, "expected 2 branches for 1/x, got {}", segs.len());
+        assert!(
+            segs.len() >= 2,
+            "expected 2 branches for 1/x, got {}",
+            segs.len()
+        );
         let snaps = find_snap_points(&[&p], -5.0, 5.0, -10.0, 10.0, 400, &[]);
         assert!(
             !snaps.iter().any(|s| s.kind == SnapKind::Root),
@@ -642,13 +724,18 @@ mod tests {
     #[test]
     fn inverse_hyperbolic_sign_nan_and_angle_aliases() {
         let p_asinh = compile_plot("asinh(x)").expect("asinh");
-        assert!((eval_f64(&p_asinh.expr, &p_asinh.indep, 1.0, &[]) - 1.0_f64.asinh()).abs() < 1e-12);
+        assert!(
+            (eval_f64(&p_asinh.expr, &p_asinh.indep, 1.0, &[]) - 1.0_f64.asinh()).abs() < 1e-12
+        );
 
         let p_sign = compile_plot("sign(sqrt(x))").expect("sign");
         assert!(eval_f64(&p_sign.expr, &p_sign.indep, -1.0, &[]).is_nan());
 
         let p_deg = compile_plot("sin(x градус)").expect("deg alias");
-        assert!(p_deg.params.is_empty(), "angle unit alias must not become a parameter");
+        assert!(
+            p_deg.params.is_empty(),
+            "angle unit alias must not become a parameter"
+        );
         assert!((eval_f64(&p_deg.expr, &p_deg.indep, 30.0, &[]) - 0.5).abs() < 1e-12);
     }
 }

@@ -14,7 +14,9 @@ pub use eval::{AngleUnit, Env, eval, eval_str};
 pub use highlight::{HighlightKind, HighlightSpan};
 pub use notebook::{LineEntry, LineOutput, Notebook};
 pub use parser::auto_close_parens;
-pub use plot::{CompiledPlot, SnapKind, SnapPoint, compile_plot, eval_f64, find_snap_points, sample_curve};
+pub use plot::{
+    CompiledPlot, SnapKind, SnapPoint, compile_plot, eval_f64, find_snap_points, sample_curve,
+};
 pub use programmer::{BitRegister, BitWidth};
 pub use units::Dim;
 pub use value::{FormatOptions, Notation, Radix, Value, decimal_to_fraction, format_engineering};

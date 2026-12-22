@@ -269,7 +269,11 @@ pub fn format_error(lang: Lang, kind: &ErrorKind) -> String {
             ErrorKind::InvalidNumber => "Некорректное число".into(),
             ErrorKind::UnknownIdent(s) => format!("Неизвестный идентификатор «{s}»"),
             ErrorKind::UnknownFunction(s) => format!("Неизвестная функция «{s}»"),
-            ErrorKind::Arity { name, expected, got } => {
+            ErrorKind::Arity {
+                name,
+                expected,
+                got,
+            } => {
                 format!("Функция «{name}» ожидает {expected} арг., получено {got}")
             }
             ErrorKind::DivisionByZero => "Деление на ноль".into(),
@@ -297,7 +301,11 @@ mod tests {
             ErrorKind::UnknownIdent("foo".into()),
             ErrorKind::DimensionMismatch("km".into(), "kg".into()),
             ErrorKind::BadLineRef(3),
-            ErrorKind::Arity { name: "sin".into(), expected: "1", got: 2 },
+            ErrorKind::Arity {
+                name: "sin".into(),
+                expected: "1",
+                got: 2,
+            },
         ];
         for err in &samples {
             let ru = format_error(Lang::Ru, err);

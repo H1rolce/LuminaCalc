@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LuminaCalc</string>
+    <string name="nb_results_all_collapsed">All (%1$d) ▲</string>
+    <string name="nb_results_all_expanded">All (%1$d) ▼</string>
+    <string name="nb_results_count">Results: %1$d</string>
+    <string name="nb_results_empty">No calculations yet</string>
+    <string name="nb_results_toggle_cd">Toggle calculation results</string>
+    <string name="nb_results_drag_handle_cd">Drag to resize results panel</string>
+</resources>

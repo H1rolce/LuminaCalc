@@ -34,7 +34,10 @@ pub fn classify(
 ) -> Vec<HighlightSpan> {
     let mut out = Vec::with_capacity(tokens.len());
     for (idx, t) in tokens.iter().enumerate() {
-        let prev = idx.checked_sub(1).and_then(|i| tokens.get(i)).map(|t| t.tok);
+        let prev = idx
+            .checked_sub(1)
+            .and_then(|i| tokens.get(i))
+            .map(|t| t.tok);
         let next = tokens.get(idx + 1).map(|t| t.tok);
 
         let kind = match t.tok {
@@ -49,7 +52,8 @@ pub fn classify(
             Tok::Ident(name) => {
                 if idx == 0 && next == Some(Tok::Assign) {
                     HighlightKind::AssignTarget
-                } else if (prev == Some(Tok::Keyword(Kw::In)) && Notation::parse_keyword(name).is_some())
+                } else if (prev == Some(Tok::Keyword(Kw::In))
+                    && Notation::parse_keyword(name).is_some())
                     || (plot_mode && matches!(name, "x" | "y" | "t"))
                 {
                     HighlightKind::Keyword
@@ -70,7 +74,10 @@ pub fn classify(
                 }
             }
         };
-        out.push(HighlightSpan { range: t.span(), kind });
+        out.push(HighlightSpan {
+            range: t.span(),
+            kind,
+        });
     }
     out
 }

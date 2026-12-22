@@ -1,7 +1,28 @@
+# Rust
 target/
 .cargo/
 *.exe
 *.pdb
+
+# Android & Gradle
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/app/src/main/jniLibs/
+local.properties
+*.apk
+*.idsig
+
+# Keystores, signing & secrets
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# IDE & OS
+.idea/workspace.xml
 *.log
 .DS_Store
 Thumbs.db

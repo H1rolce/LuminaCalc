@@ -66,7 +66,11 @@ pub struct BitRegister {
 impl BitRegister {
     #[inline]
     pub fn new(raw: u64, width: BitWidth, signed: bool) -> Self {
-        Self { raw: raw & width.mask(), width, signed }
+        Self {
+            raw: raw & width.mask(),
+            width,
+            signed,
+        }
     }
 
     #[inline]
@@ -187,17 +191,29 @@ impl BitRegister {
 
     pub fn format_hex(self, grouped: bool) -> String {
         let s = format!("{:X}", self.masked());
-        if grouped { group_from_right(&s, 4, ' ') } else { s }
+        if grouped {
+            group_from_right(&s, 4, ' ')
+        } else {
+            s
+        }
     }
 
     pub fn format_oct(self, grouped: bool) -> String {
         let s = format!("{:o}", self.masked());
-        if grouped { group_from_right(&s, 3, ' ') } else { s }
+        if grouped {
+            group_from_right(&s, 3, ' ')
+        } else {
+            s
+        }
     }
 
     pub fn format_bin(self, grouped: bool) -> String {
         let s = format!("{:b}", self.masked());
-        if grouped { group_from_right(&s, 4, ' ') } else { s }
+        if grouped {
+            group_from_right(&s, 4, ' ')
+        } else {
+            s
+        }
     }
 
     pub fn format_radix(self, radix: Radix, grouped: bool) -> String {
@@ -219,9 +235,18 @@ impl BitRegister {
             return true;
         }
         let stripped = match radix {
-            Radix::Hex => cleaned.strip_prefix("0x").or_else(|| cleaned.strip_prefix("0X")).unwrap_or(&cleaned),
-            Radix::Bin => cleaned.strip_prefix("0b").or_else(|| cleaned.strip_prefix("0B")).unwrap_or(&cleaned),
-            Radix::Oct => cleaned.strip_prefix("0o").or_else(|| cleaned.strip_prefix("0O")).unwrap_or(&cleaned),
+            Radix::Hex => cleaned
+                .strip_prefix("0x")
+                .or_else(|| cleaned.strip_prefix("0X"))
+                .unwrap_or(&cleaned),
+            Radix::Bin => cleaned
+                .strip_prefix("0b")
+                .or_else(|| cleaned.strip_prefix("0B"))
+                .unwrap_or(&cleaned),
+            Radix::Oct => cleaned
+                .strip_prefix("0o")
+                .or_else(|| cleaned.strip_prefix("0O"))
+                .unwrap_or(&cleaned),
             Radix::Dec => &cleaned,
         };
         if radix == Radix::Dec && stripped.starts_with('-') {
@@ -245,7 +270,8 @@ impl BitRegister {
         } else {
             rust_decimal::Decimal::from(self.masked())
         };
-        env.vars.insert("x".into(), crate::value::Value::num(current));
+        env.vars
+            .insert("x".into(), crate::value::Value::num(current));
         env.prev = Some(crate::value::Value::num(current));
         let normalized: std::borrow::Cow<'_, str> = if expr.contains('^') {
             expr.replace('^', " xor ").into()
@@ -319,7 +345,11 @@ mod tests {
         assert_eq!(r.eval_and_apply("2 ^ 3").expect("dec xor"), 1);
         assert_eq!(r.eval_and_apply("0xF0 & 0x3C").expect("and"), 0x30);
         assert_eq!(r.eval_and_apply("0xF0 | 0x05").expect("or"), 0xF5);
-        assert_eq!(r.eval_and_apply("0x01 | 0x03 ^ 0x02 & 0x03").expect("precedence"), 0x01);
+        assert_eq!(
+            r.eval_and_apply("0x01 | 0x03 ^ 0x02 & 0x03")
+                .expect("precedence"),
+            0x01
+        );
 
         let pow_val = eval_str("2 ^ 3", &Env::default()).expect("core pow");
         assert_eq!(pow_val.plain(8), "8");

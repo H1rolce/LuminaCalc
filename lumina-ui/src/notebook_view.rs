@@ -76,8 +76,14 @@ impl NotebookView {
         {
             return;
         }
-        let opts = FormatOptions { precision, grouping: Some(' ') };
-        let opts_plain = FormatOptions { precision, grouping: None };
+        let opts = FormatOptions {
+            precision,
+            grouping: Some(' '),
+        };
+        let opts_plain = FormatOptions {
+            precision,
+            grouping: None,
+        };
         let mut formatted = Vec::with_capacity(self.notebook.lines().len());
         let mut plain = Vec::with_capacity(self.notebook.lines().len());
         let mut plain_num_only = Vec::with_capacity(self.notebook.lines().len());
@@ -87,10 +93,8 @@ impl NotebookView {
                 LineOutput::Value(v) => {
                     formatted.push(Some(v.display(&opts)));
                     plain.push(Some(v.plain(precision)));
-                    let num_only = lumina_core::value::format_decimal(
-                        v.display_magnitude(),
-                        &opts_plain,
-                    );
+                    let num_only =
+                        lumina_core::value::format_decimal(v.display_magnitude(), &opts_plain);
                     plain_num_only.push(Some(num_only));
                 }
                 _ => {
@@ -145,7 +149,8 @@ impl NotebookView {
             Pos2::new(divider_x, avail.top()),
             Pos2::new(avail.right(), avail.top() + editor_area_h),
         );
-        ui.painter().rect_filled(right_col_bg, CornerRadius::ZERO, palette.bg_mantle);
+        ui.painter()
+            .rect_filled(right_col_bg, CornerRadius::ZERO, palette.bg_mantle);
         style::hairline_v(ui.painter(), right_col_bg, divider_x, palette.border_subtle);
 
         let gutter_bg = Rect::from_min_max(
@@ -173,33 +178,37 @@ impl NotebookView {
 
                 let notebook = &mut self.notebook;
                 let layout_cache = &mut self.layout_cache;
-                let mut layouter = |ui: &Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| -> Arc<Galley> {
-                    let src = buf.as_str();
-                    notebook.sync(src);
-                    let key = LayoutKey {
-                        doc_version: notebook.version(),
-                        theme,
-                        accent: palette.accent,
-                        font_size_bits: font_size.to_bits(),
-                        wrap_width_bits: wrap_width.to_bits(),
+                let mut layouter =
+                    |ui: &Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| -> Arc<Galley> {
+                        let src = buf.as_str();
+                        notebook.sync(src);
+                        let key = LayoutKey {
+                            doc_version: notebook.version(),
+                            theme,
+                            accent: palette.accent,
+                            font_size_bits: font_size.to_bits(),
+                            wrap_width_bits: wrap_width.to_bits(),
+                        };
+                        let job = if let Some(cached) = layout_cache.as_ref()
+                            && cached.key == key
+                        {
+                            cached.job.clone()
+                        } else {
+                            let built = style::build_notebook_layout_job(
+                                src,
+                                notebook.lines(),
+                                font_size,
+                                wrap_width,
+                                palette,
+                            );
+                            *layout_cache = Some(CachedLayout {
+                                key,
+                                job: built.clone(),
+                            });
+                            built
+                        };
+                        ui.painter().layout_job(job)
                     };
-                    let job = if let Some(cached) = layout_cache.as_ref()
-                        && cached.key == key
-                    {
-                        cached.job.clone()
-                    } else {
-                        let built = style::build_notebook_layout_job(
-                            src,
-                            notebook.lines(),
-                            font_size,
-                            wrap_width,
-                            palette,
-                        );
-                        *layout_cache = Some(CachedLayout { key, job: built.clone() });
-                        built
-                    };
-                    ui.painter().layout_job(job)
-                };
 
                 let text_edit_w = (editor_w - 18.0).max(120.0);
 
@@ -229,18 +238,14 @@ impl NotebookView {
 
                 if let Some(range) = output.cursor_range {
                     let idx: usize = range.primary.index.into();
-                    self.active_line = self
-                        .text
-                        .chars()
-                        .take(idx)
-                        .filter(|&c| c == '\n')
-                        .count();
+                    self.active_line = self.text.chars().take(idx).filter(|&c| c == '\n').count();
                 }
 
                 self.ensure_results_cache(*precision);
 
                 let min_h = (font_size * 1.35).max(18.0);
-                let mut line_bands: Vec<(f32, f32)> = Vec::with_capacity(self.notebook.lines().len());
+                let mut line_bands: Vec<(f32, f32)> =
+                    Vec::with_capacity(self.notebook.lines().len());
                 let mut cur_top: Option<f32> = None;
                 let mut cur_bot: f32 = output.galley_pos.y;
                 for placed in &output.galley.rows {
@@ -296,7 +301,11 @@ impl NotebookView {
                     let y_center = 0.5 * (y0 + y1);
                     let is_active = i == self.active_line;
 
-                    let num_color = if is_active { palette.accent } else { palette.text_muted };
+                    let num_color = if is_active {
+                        palette.accent
+                    } else {
+                        palette.text_muted
+                    };
                     ui.painter().text(
                         Pos2::new(scroll_top_left.x + gutter_w - 10.0, y_center),
                         Align2::RIGHT_CENTER,
@@ -310,7 +319,8 @@ impl NotebookView {
                             Pos2::new(scroll_top_left.x, y0),
                             Pos2::new(scroll_top_left.x + 2.5, y1),
                         );
-                        ui.painter().rect_filled(bar, CornerRadius::same(1), palette.accent);
+                        ui.painter()
+                            .rect_filled(bar, CornerRadius::same(1), palette.accent);
                     }
 
                     let Some(line) = self.notebook.lines().get(i) else {
@@ -325,8 +335,14 @@ impl NotebookView {
                         Pos2::new(res_right, (y1 - pad_y).max(y0 + pad_y)),
                     );
                     let text_clip = Rect::from_min_max(
-                        Pos2::new((res_rect.left() + 6.0).min(res_rect.right()), res_rect.top()),
-                        Pos2::new((res_rect.right() - 6.0).max(res_rect.left()), res_rect.bottom()),
+                        Pos2::new(
+                            (res_rect.left() + 6.0).min(res_rect.right()),
+                            res_rect.top(),
+                        ),
+                        Pos2::new(
+                            (res_rect.right() - 6.0).max(res_rect.left()),
+                            res_rect.bottom(),
+                        ),
                     );
 
                     match &line.output {
@@ -356,7 +372,9 @@ impl NotebookView {
                                 .on_hover_cursor(CursorIcon::PointingHand)
                                 .on_hover_text(s.nb_click_to_copy);
 
-                            let hover_t = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.10);
+                            let hover_t =
+                                ui.ctx()
+                                    .animate_bool_with_time(resp.id, resp.hovered(), 0.10);
                             if hover_t > 0.01 {
                                 ui.painter().rect(
                                     res_rect,
@@ -408,7 +426,10 @@ impl NotebookView {
                                     };
                                     ui.close();
                                 }
-                                if ui.button(format!("{} #{}", s.nb_insert_ref, i + 1)).clicked() {
+                                if ui
+                                    .button(format!("{} #{}", s.nb_insert_ref, i + 1))
+                                    .clicked()
+                                {
                                     pending_insert_local = Some(format!("#{}", i + 1));
                                     ui.close();
                                 }
@@ -424,7 +445,9 @@ impl NotebookView {
                                 .interact(res_rect, Id::unique(("nb_err", i)), Sense::click())
                                 .on_hover_text(&msg);
 
-                            let hover_t = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.10);
+                            let hover_t =
+                                ui.ctx()
+                                    .animate_bool_with_time(resp.id, resp.hovered(), 0.10);
                             if hover_t > 0.01 {
                                 ui.painter().rect_filled(
                                     res_rect,
@@ -483,22 +506,24 @@ impl NotebookView {
                     egui::vec2(row_w, row_h),
                     egui::Layout::right_to_left(egui::Align::Center),
                     |ui| {
-                        if ui.button(egui::RichText::new(s.nb_clear).size(12.0)).clicked() {
+                        if ui
+                            .button(egui::RichText::new(s.nb_clear).size(12.0))
+                            .clicked()
+                        {
                             self.text.clear();
                             self.notebook.sync("");
                             text_changed = true;
                         }
-                        if ui.button(egui::RichText::new(s.nb_examples).size(12.0)).clicked() {
+                        if ui
+                            .button(egui::RichText::new(s.nb_examples).size(12.0))
+                            .clicked()
+                        {
                             self.text = s.nb_default_doc.to_owned();
                             self.notebook.sync(&self.text);
                             text_changed = true;
                         }
                         ui.add_space(6.0);
-                        ui.add(
-                            egui::DragValue::new(precision)
-                                .range(1..=15)
-                                .speed(0.1),
-                        );
+                        ui.add(egui::DragValue::new(precision).range(1..=15).speed(0.1));
                         ui.label(
                             egui::RichText::new(s.nb_precision)
                                 .size(12.0)
@@ -546,7 +571,11 @@ impl NotebookView {
                                 let pill_font = FontId::proportional(11.5);
                                 let pill_w = |painter: &egui::Painter, text: &str| -> f32 {
                                     painter
-                                        .layout_no_wrap(text.to_owned(), pill_font.clone(), palette.syn_assign)
+                                        .layout_no_wrap(
+                                            text.to_owned(),
+                                            pill_font.clone(),
+                                            palette.syn_assign,
+                                        )
                                         .size()
                                         .x
                                         + 20.0
@@ -666,7 +695,12 @@ avg
         let mut view = NotebookView::new(filled_doc());
         let mut precision = 8u32;
 
-        for (w, h) in [(1040.0, 680.0), (680.0, 440.0), (320.0, 260.0), (1040.0, 680.0)] {
+        for (w, h) in [
+            (1040.0, 680.0),
+            (680.0, 440.0),
+            (320.0, 260.0),
+            (1040.0, 680.0),
+        ] {
             let input = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::Vec2::new(w, h))),
                 ..Default::default()
@@ -682,7 +716,10 @@ avg
         view.append_line("22 °C in °F");
         view.append_line("sin(30°");
         let click_input = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::Vec2::new(900.0, 600.0))),
+            screen_rect: Some(Rect::from_min_size(
+                Pos2::ZERO,
+                egui::Vec2::new(900.0, 600.0),
+            )),
             events: vec![
                 egui::Event::PointerMoved(Pos2::new(160.0, 140.0)),
                 egui::Event::PointerButton {
@@ -708,7 +745,10 @@ avg
         out.textures_delta.clear();
 
         let type_input = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::Vec2::new(900.0, 600.0))),
+            screen_rect: Some(Rect::from_min_size(
+                Pos2::ZERO,
+                egui::Vec2::new(900.0, 600.0),
+            )),
             events: vec![
                 egui::Event::Text(" + 2² + π".to_owned()),
                 egui::Event::Key {
@@ -788,7 +828,10 @@ avg
         for step in 0..80 {
             let y = 10.0 + step as f32 * 0.5;
             let input = egui::RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::Vec2::new(900.0, 400.0))),
+                screen_rect: Some(Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::Vec2::new(900.0, 400.0),
+                )),
                 events: vec![egui::Event::PointerMoved(Pos2::new(760.0, y))],
                 ..Default::default()
             };
@@ -799,13 +842,20 @@ avg
             });
             out.textures_delta.clear();
 
-            let val_hovered = ctx.read_response(Id::unique(("nb_res", 0usize))).is_some_and(|r| r.hovered());
-            let err_hovered = ctx.read_response(Id::unique(("nb_err", 1usize))).is_some_and(|r| r.hovered());
+            let val_hovered = ctx
+                .read_response(Id::unique(("nb_res", 0usize)))
+                .is_some_and(|r| r.hovered());
+            let err_hovered = ctx
+                .read_response(Id::unique(("nb_err", 1usize)))
+                .is_some_and(|r| r.hovered());
             if val_hovered && err_hovered {
                 hovered_pairs += 1;
             }
         }
-        assert_eq!(hovered_pairs, 0, "adjacent Value and Error rows must never hover at the same time");
+        assert_eq!(
+            hovered_pairs, 0,
+            "adjacent Value and Error rows must never hover at the same time"
+        );
     }
 
     #[test]

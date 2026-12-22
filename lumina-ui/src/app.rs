@@ -55,7 +55,11 @@ impl LuminaApp {
 
         let notebook = NotebookView::new(saved.notebook_text);
         let scientific = ScientificView::new(&saved.sci_history, saved.sci_angle_unit);
-        let plotter = PlotView::new(&saved.plot_curves, &saved.plot_params, saved.plot_snap_enabled);
+        let plotter = PlotView::new(
+            &saved.plot_curves,
+            &saved.plot_params,
+            saved.plot_snap_enabled,
+        );
         let programmer = ProgrammerView::new(
             saved.programmer_value,
             saved.programmer_width,
@@ -95,7 +99,8 @@ impl LuminaApp {
             ctx.copy_text(text.to_owned());
         }
         let s = tr(self.lang);
-        self.toasts.success(format!("{}: {display_label}", s.nb_copied));
+        self.toasts
+            .success(format!("{}: {display_label}", s.nb_copied));
     }
 
     fn mark_dirty(&mut self) {
@@ -175,8 +180,13 @@ impl LuminaApp {
     fn cycle_theme(&mut self, ctx: &Context) {
         self.theme = self.theme.next();
         self.palette = style::apply_theme(ctx, self.theme);
-        let prefix = if self.lang == Lang::Ru { "Тема" } else { "Theme" };
-        self.toasts.info(format!("{prefix}: {}", self.theme.label(self.lang)));
+        let prefix = if self.lang == Lang::Ru {
+            "Тема"
+        } else {
+            "Theme"
+        };
+        self.toasts
+            .info(format!("{prefix}: {}", self.theme.label(self.lang)));
         self.mark_dirty();
     }
 
@@ -258,77 +268,74 @@ impl eframe::App for LuminaApp {
 
         egui::CentralPanel::default()
             .frame(Frame::NONE.fill(self.palette.bg_base))
-            .show(ui, |ui| {
-                match self.tab {
-                    ActiveTab::Notebook => {
-                        let prev_prec = self.precision;
-                        let (act, changed) = self.notebook.show(
-                            ui,
-                            self.theme,
-                            self.lang,
-                            self.font_size,
-                            &mut self.precision,
-                            &self.palette,
-                        );
-                        if changed || self.precision != prev_prec {
-                            self.mark_dirty();
+            .show(ui, |ui| match self.tab {
+                ActiveTab::Notebook => {
+                    let prev_prec = self.precision;
+                    let (act, changed) = self.notebook.show(
+                        ui,
+                        self.theme,
+                        self.lang,
+                        self.font_size,
+                        &mut self.precision,
+                        &self.palette,
+                    );
+                    if changed || self.precision != prev_prec {
+                        self.mark_dirty();
+                    }
+                    match act {
+                        NotebookAction::None => {}
+                        NotebookAction::Copy { text, label } => {
+                            self.copy_to_clipboard(&ctx, &text, &label);
                         }
-                        match act {
-                            NotebookAction::None => {}
-                            NotebookAction::Copy { text, label } => {
-                                self.copy_to_clipboard(&ctx, &text, &label);
-                            }
-                            NotebookAction::SendToPlot(expr) => {
-                                self.plotter.add_expression(expr);
-                                self.tab = ActiveTab::Plotter;
-                                self.mark_dirty();
-                            }
+                        NotebookAction::SendToPlot(expr) => {
+                            self.plotter.add_expression(expr);
+                            self.tab = ActiveTab::Plotter;
+                            self.mark_dirty();
                         }
                     }
-                    ActiveTab::Scientific => {
-                        let (act, changed) =
-                            self.scientific.show(ui, self.lang, self.precision, &self.palette);
-                        if changed {
-                            self.mark_dirty();
+                }
+                ActiveTab::Scientific => {
+                    let (act, changed) =
+                        self.scientific
+                            .show(ui, self.lang, self.precision, &self.palette);
+                    if changed {
+                        self.mark_dirty();
+                    }
+                    match act {
+                        SciAction::None => {}
+                        SciAction::Copy { text, label } => {
+                            self.copy_to_clipboard(&ctx, &text, &label);
                         }
-                        match act {
-                            SciAction::None => {}
-                            SciAction::Copy { text, label } => {
-                                self.copy_to_clipboard(&ctx, &text, &label);
-                            }
-                            SciAction::SendToNotebook(line) => {
-                                self.notebook.append_line(&line);
-                                self.tab = ActiveTab::Notebook;
-                                self.mark_dirty();
-                            }
+                        SciAction::SendToNotebook(line) => {
+                            self.notebook.append_line(&line);
+                            self.tab = ActiveTab::Notebook;
+                            self.mark_dirty();
                         }
                     }
-                    ActiveTab::Plotter => {
-                        let (act, changed) =
-                            self.plotter.show(ui, self.lang, &self.palette);
-                        if changed {
-                            self.mark_dirty();
-                        }
-                        if let PlotAction::Copy(coords) = act {
-                            self.copy_to_clipboard(&ctx, &coords, &coords);
-                        }
+                }
+                ActiveTab::Plotter => {
+                    let (act, changed) = self.plotter.show(ui, self.lang, &self.palette);
+                    if changed {
+                        self.mark_dirty();
                     }
-                    ActiveTab::Programmer => {
-                        let (act, changed) =
-                            self.programmer.show(ui, self.lang, &self.palette);
-                        if changed {
-                            self.mark_dirty();
+                    if let PlotAction::Copy(coords) = act {
+                        self.copy_to_clipboard(&ctx, &coords, &coords);
+                    }
+                }
+                ActiveTab::Programmer => {
+                    let (act, changed) = self.programmer.show(ui, self.lang, &self.palette);
+                    if changed {
+                        self.mark_dirty();
+                    }
+                    match act {
+                        ProgAction::None => {}
+                        ProgAction::Copy(val) => {
+                            self.copy_to_clipboard(&ctx, &val, &val);
                         }
-                        match act {
-                            ProgAction::None => {}
-                            ProgAction::Copy(val) => {
-                                self.copy_to_clipboard(&ctx, &val, &val);
-                            }
-                            ProgAction::SendToNotebook(line) => {
-                                self.notebook.append_line(&line);
-                                self.tab = ActiveTab::Notebook;
-                                self.mark_dirty();
-                            }
+                        ProgAction::SendToNotebook(line) => {
+                            self.notebook.append_line(&line);
+                            self.tab = ActiveTab::Notebook;
+                            self.mark_dirty();
                         }
                     }
                 }
@@ -344,9 +351,7 @@ impl eframe::App for LuminaApp {
 
 fn setup_global_hotkey(ctx: &Context) -> Option<GlobalHotKeyManager> {
     #[cfg(target_os = "linux")]
-    if std::env::var_os("DISPLAY").is_none() {
-        return None;
-    }
+    std::env::var_os("DISPLAY")?;
 
     let mgr = GlobalHotKeyManager::new().ok()?;
     let hk = HotKey::new(Some(GhMod::CONTROL | GhMod::ALT), Code::Space);

@@ -88,7 +88,8 @@ pub fn show_titlebar(
 
     let is_maximized = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
 
-    ui.painter().rect_filled(bar_rect, CornerRadius::ZERO, palette.bg_mantle);
+    ui.painter()
+        .rect_filled(bar_rect, CornerRadius::ZERO, palette.bg_mantle);
     ui.painter().line_segment(
         [
             Pos2::new(bar_rect.left(), bar_rect.bottom()),
@@ -109,11 +110,24 @@ pub fn show_titlebar(
         Pos2::new(right_x, btn_y + 13.0),
     );
     right_x = close_rect.left() - 4.0;
-    if paint_win_button(ui, close_rect, Id::unique("win_close"), palette, true, |p, c, col| {
-        let d = 4.5;
-        p.line_segment([c + Vec2::new(-d, -d), c + Vec2::new(d, d)], Stroke::new(1.5, col));
-        p.line_segment([c + Vec2::new(-d, d), c + Vec2::new(d, -d)], Stroke::new(1.5, col));
-    }) {
+    if paint_win_button(
+        ui,
+        close_rect,
+        Id::unique("win_close"),
+        palette,
+        true,
+        |p, c, col| {
+            let d = 4.5;
+            p.line_segment(
+                [c + Vec2::new(-d, -d), c + Vec2::new(d, d)],
+                Stroke::new(1.5, col),
+            );
+            p.line_segment(
+                [c + Vec2::new(-d, d), c + Vec2::new(d, -d)],
+                Stroke::new(1.5, col),
+            );
+        },
+    ) {
         ui.ctx().send_viewport_cmd(ViewportCommand::Close);
     }
 
@@ -122,11 +136,24 @@ pub fn show_titlebar(
         Pos2::new(right_x, btn_y + 13.0),
     );
     right_x = max_rect.left() - 4.0;
-    if paint_win_button(ui, max_rect, Id::unique("win_max"), palette, false, |p, c, col| {
-        let sq = Rect::from_center_size(c, Vec2::splat(9.0));
-        p.rect_stroke(sq, CornerRadius::same(1), Stroke::new(1.3, col), egui::StrokeKind::Inside);
-    }) {
-        ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!is_maximized));
+    if paint_win_button(
+        ui,
+        max_rect,
+        Id::unique("win_max"),
+        palette,
+        false,
+        |p, c, col| {
+            let sq = Rect::from_center_size(c, Vec2::splat(9.0));
+            p.rect_stroke(
+                sq,
+                CornerRadius::same(1),
+                Stroke::new(1.3, col),
+                egui::StrokeKind::Inside,
+            );
+        },
+    ) {
+        ui.ctx()
+            .send_viewport_cmd(ViewportCommand::Maximized(!is_maximized));
     }
 
     let min_rect = Rect::from_min_max(
@@ -134,17 +161,30 @@ pub fn show_titlebar(
         Pos2::new(right_x, btn_y + 13.0),
     );
     right_x = min_rect.left() - 8.0;
-    if paint_win_button(ui, min_rect, Id::unique("win_min"), palette, false, |p, c, col| {
-        p.line_segment(
-            [Pos2::new(c.x - 5.0, c.y + 1.0), Pos2::new(c.x + 5.0, c.y + 1.0)],
-            Stroke::new(1.4, col),
-        );
-    }) {
+    if paint_win_button(
+        ui,
+        min_rect,
+        Id::unique("win_min"),
+        palette,
+        false,
+        |p, c, col| {
+            p.line_segment(
+                [
+                    Pos2::new(c.x - 5.0, c.y + 1.0),
+                    Pos2::new(c.x + 5.0, c.y + 1.0),
+                ],
+                Stroke::new(1.4, col),
+            );
+        },
+    ) {
         ui.ctx().send_viewport_cmd(ViewportCommand::Minimized(true));
     }
 
     ui.painter().line_segment(
-        [Pos2::new(right_x, bar_rect.top() + 12.0), Pos2::new(right_x, bar_rect.bottom() - 12.0)],
+        [
+            Pos2::new(right_x, bar_rect.top() + 12.0),
+            Pos2::new(right_x, bar_rect.bottom() - 12.0),
+        ],
         Stroke::new(1.0, palette.border_subtle),
     );
     right_x -= 9.0;
@@ -154,23 +194,36 @@ pub fn show_titlebar(
         Pos2::new(right_x, btn_y + 13.0),
     );
     right_x = pin_rect.left() - ctrl_gap;
-    let pin_resp = ui.interact(pin_rect, Id::unique("tb_pin"), Sense::click()).on_hover_text(s.pin_tooltip);
-    let pin_hover = ui.ctx().animate_bool_with_time(pin_resp.id, pin_resp.hovered(), 0.10);
+    let pin_resp = ui
+        .interact(pin_rect, Id::unique("tb_pin"), Sense::click())
+        .on_hover_text(s.pin_tooltip);
+    let pin_hover = ui
+        .ctx()
+        .animate_bool_with_time(pin_resp.id, pin_resp.hovered(), 0.10);
     let pin_bg = if always_on_top {
         Palette::alpha(palette.accent, 42)
     } else {
         Palette::alpha(palette.bg_elevated, (pin_hover * 210.0) as u8)
     };
-    let pin_fg = if always_on_top { palette.accent } else { palette.text_secondary };
+    let pin_fg = if always_on_top {
+        palette.accent
+    } else {
+        palette.text_secondary
+    };
     ui.painter().rect(
         pin_rect,
         CornerRadius::same(6),
         pin_bg,
-        if always_on_top { Stroke::new(1.0, Palette::alpha(palette.accent, 130)) } else { Stroke::NONE },
+        if always_on_top {
+            Stroke::new(1.0, Palette::alpha(palette.accent, 130))
+        } else {
+            Stroke::NONE
+        },
         egui::StrokeKind::Inside,
     );
     let pc = pin_rect.center();
-    ui.painter().circle_stroke(Pos2::new(pc.x, pc.y - 2.5), 3.2, Stroke::new(1.4, pin_fg));
+    ui.painter()
+        .circle_stroke(Pos2::new(pc.x, pc.y - 2.5), 3.2, Stroke::new(1.4, pin_fg));
     ui.painter().line_segment(
         [Pos2::new(pc.x, pc.y + 1.0), Pos2::new(pc.x, pc.y + 6.0)],
         Stroke::new(1.4, pin_fg),
@@ -184,8 +237,12 @@ pub fn show_titlebar(
         Pos2::new(right_x, btn_y + 13.0),
     );
     right_x = lang_rect.left() - ctrl_gap;
-    let lang_resp = ui.interact(lang_rect, Id::unique("tb_lang"), Sense::click()).on_hover_text(s.lang_tooltip);
-    let lang_hover = ui.ctx().animate_bool_with_time(lang_resp.id, lang_resp.hovered(), 0.10);
+    let lang_resp = ui
+        .interact(lang_rect, Id::unique("tb_lang"), Sense::click())
+        .on_hover_text(s.lang_tooltip);
+    let lang_hover = ui
+        .ctx()
+        .animate_bool_with_time(lang_resp.id, lang_resp.hovered(), 0.10);
     ui.painter().rect(
         lang_rect,
         CornerRadius::same(6),
@@ -206,9 +263,9 @@ pub fn show_titlebar(
 
     let theme_label = theme.label(lang);
     let theme_font = FontId::proportional(11.5);
-    let theme_galley = ui
-        .painter()
-        .layout_no_wrap(theme_label.to_owned(), theme_font, palette.text_primary);
+    let theme_galley =
+        ui.painter()
+            .layout_no_wrap(theme_label.to_owned(), theme_font, palette.text_primary);
     let dot_r = 3.8f32;
     let dot_gap = 6.0f32;
     let theme_pad_x = 10.0f32;
@@ -218,8 +275,12 @@ pub fn show_titlebar(
         Pos2::new(right_x - theme_w, btn_y - 13.0),
         Pos2::new(right_x, btn_y + 13.0),
     );
-    let theme_resp = ui.interact(theme_rect, Id::unique("tb_theme"), Sense::click()).on_hover_text(s.theme_tooltip);
-    let theme_hover = ui.ctx().animate_bool_with_time(theme_resp.id, theme_resp.hovered(), 0.10);
+    let theme_resp = ui
+        .interact(theme_rect, Id::unique("tb_theme"), Sense::click())
+        .on_hover_text(s.theme_tooltip);
+    let theme_hover = ui
+        .ctx()
+        .animate_bool_with_time(theme_resp.id, theme_resp.hovered(), 0.10);
     ui.painter().rect(
         theme_rect,
         CornerRadius::same(6),
@@ -228,7 +289,11 @@ pub fn show_titlebar(
         egui::StrokeKind::Inside,
     );
     let content_left = theme_rect.center().x - theme_content_w * 0.5;
-    ui.painter().circle_filled(Pos2::new(content_left + dot_r, btn_y), dot_r, palette.accent);
+    ui.painter().circle_filled(
+        Pos2::new(content_left + dot_r, btn_y),
+        dot_r,
+        palette.accent,
+    );
     ui.painter().galley(
         Pos2::new(
             content_left + dot_r * 2.0 + dot_gap,
@@ -258,7 +323,11 @@ pub fn show_titlebar(
     for (i, (_, lbl)) in tabs.iter().enumerate() {
         text_ws[i] = ui
             .painter()
-            .layout_no_wrap((*lbl).to_owned(), FontId::proportional(tab_fs), palette.text_primary)
+            .layout_no_wrap(
+                (*lbl).to_owned(),
+                FontId::proportional(tab_fs),
+                palette.text_primary,
+            )
             .size()
             .x;
     }
@@ -268,7 +337,11 @@ pub fn show_titlebar(
         for (i, (_, lbl)) in tabs.iter().enumerate() {
             text_ws[i] = ui
                 .painter()
-                .layout_no_wrap((*lbl).to_owned(), FontId::proportional(tab_fs), palette.text_primary)
+                .layout_no_wrap(
+                    (*lbl).to_owned(),
+                    FontId::proportional(tab_fs),
+                    palette.text_primary,
+                )
                 .size()
                 .x;
         }
@@ -351,12 +424,17 @@ pub fn show_titlebar(
 
     for (i, (t, label)) in tabs.iter().enumerate() {
         let r = Rect::from_min_size(
-            Pos2::new(group_rect.left() + pad + tab_offsets[i], group_rect.top() + pad),
+            Pos2::new(
+                group_rect.left() + pad + tab_offsets[i],
+                group_rect.top() + pad,
+            ),
             Vec2::new(tab_ws[i], tab_h),
         );
         let resp = ui.interact(r, Id::unique(("lumina_tab", i)), Sense::click());
         let is_active = *t == tab;
-        let hover_t = ui.ctx().animate_bool_with_time(resp.id, resp.hovered(), 0.10);
+        let hover_t = ui
+            .ctx()
+            .animate_bool_with_time(resp.id, resp.hovered(), 0.10);
         let text_col = if is_active {
             palette.text_primary
         } else {
@@ -378,7 +456,8 @@ pub fn show_titlebar(
         ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
     }
     if bar_resp.double_clicked() {
-        ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!is_maximized));
+        ui.ctx()
+            .send_viewport_cmd(ViewportCommand::Maximized(!is_maximized));
     }
 
     action
@@ -394,7 +473,11 @@ fn paint_win_button(
 ) -> bool {
     let resp = ui.interact(rect, id, Sense::click());
     let hover = ui.ctx().animate_bool_with_time(id, resp.hovered(), 0.10);
-    let hover_bg = if danger { palette.error } else { palette.bg_elevated };
+    let hover_bg = if danger {
+        palette.error
+    } else {
+        palette.bg_elevated
+    };
     let bg = Palette::alpha(hover_bg, (hover * 230.0) as u8);
     let fg = if danger && hover > 0.35 {
         Color32::WHITE

@@ -32,12 +32,14 @@ pub fn read_system_theme() -> SystemTheme {
                 Color32::from_rgb(r, g, b)
             })
             .or_else(|| {
-                read_hkcu_dword(r"Software\Microsoft\Windows\DWM", "ColorizationColor").map(|argb| {
-                    let r = ((argb >> 16) & 0xFF) as u8;
-                    let g = ((argb >> 8) & 0xFF) as u8;
-                    let b = (argb & 0xFF) as u8;
-                    Color32::from_rgb(r, g, b)
-                })
+                read_hkcu_dword(r"Software\Microsoft\Windows\DWM", "ColorizationColor").map(
+                    |argb| {
+                        let r = ((argb >> 16) & 0xFF) as u8;
+                        let g = ((argb >> 8) & 0xFF) as u8;
+                        let b = (argb & 0xFF) as u8;
+                        Color32::from_rgb(r, g, b)
+                    },
+                )
             })
             .unwrap_or(SystemTheme::default().accent);
 

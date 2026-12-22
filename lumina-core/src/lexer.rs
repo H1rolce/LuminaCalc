@@ -66,7 +66,8 @@ fn is_superscript(c: char) -> bool {
 
 #[inline]
 fn ident_start(c: char) -> bool {
-    (c.is_alphabetic() && !is_superscript(c)) || matches!(c, '_' | '°' | 'µ' | 'Ω' | 'π' | 'τ' | 'φ')
+    (c.is_alphabetic() && !is_superscript(c))
+        || matches!(c, '_' | '°' | 'µ' | 'Ω' | 'π' | 'τ' | 'φ')
 }
 
 #[inline]
@@ -75,13 +76,20 @@ fn ident_cont(c: char) -> bool {
 }
 
 fn digits_us<'s>(i: &mut &'s str) -> WResult<&'s str> {
-    (one_of(|c: char| c.is_ascii_digit()), take_while(0.., |c: char| c.is_ascii_digit() || c == '_'))
+    (
+        one_of(|c: char| c.is_ascii_digit()),
+        take_while(0.., |c: char| c.is_ascii_digit() || c == '_'),
+    )
         .take()
         .parse_next(i)
 }
 
 fn exponent(i: &mut &str) -> WResult<()> {
-    (one_of(['e', 'E']), opt(one_of(['+', '-'])), take_while(1.., |c: char| c.is_ascii_digit()))
+    (
+        one_of(['e', 'E']),
+        opt(one_of(['+', '-'])),
+        take_while(1.., |c: char| c.is_ascii_digit()),
+    )
         .void()
         .parse_next(i)
 }
@@ -98,16 +106,34 @@ fn decimal<'s>(i: &mut &'s str) -> WResult<&'s str> {
         .parse_next(i)
 }
 
-fn radix_digits<'s>(prefix: [char; 2], pred: fn(char) -> bool) -> impl Parser<&'s str, &'s str, winnow::error::ContextError> {
-    preceded(('0', one_of(prefix)), take_while(1.., move |c: char| pred(c) || c == '_'))
+fn radix_digits<'s>(
+    prefix: [char; 2],
+    pred: fn(char) -> bool,
+) -> impl Parser<&'s str, &'s str, winnow::error::ContextError> {
+    preceded(
+        ('0', one_of(prefix)),
+        take_while(1.., move |c: char| pred(c) || c == '_'),
+    )
 }
 
 fn number<'s>(i: &mut &'s str) -> WResult<Tok<'s>> {
     alt((
-        radix_digits(['x', 'X'], |c| c.is_ascii_hexdigit()).map(|text| Tok::Number { text, radix: Radix::Hex }),
-        radix_digits(['b', 'B'], |c| matches!(c, '0' | '1')).map(|text| Tok::Number { text, radix: Radix::Bin }),
-        radix_digits(['o', 'O'], |c| matches!(c, '0'..='7')).map(|text| Tok::Number { text, radix: Radix::Oct }),
-        decimal.map(|text| Tok::Number { text, radix: Radix::Dec }),
+        radix_digits(['x', 'X'], |c| c.is_ascii_hexdigit()).map(|text| Tok::Number {
+            text,
+            radix: Radix::Hex,
+        }),
+        radix_digits(['b', 'B'], |c| matches!(c, '0' | '1')).map(|text| Tok::Number {
+            text,
+            radix: Radix::Bin,
+        }),
+        radix_digits(['o', 'O'], |c| matches!(c, '0'..='7')).map(|text| Tok::Number {
+            text,
+            radix: Radix::Oct,
+        }),
+        decimal.map(|text| Tok::Number {
+            text,
+            radix: Radix::Dec,
+        }),
     ))
     .parse_next(i)
 }
@@ -186,7 +212,10 @@ pub fn lex(src: &str) -> Vec<Token<'_>> {
         let start = src.len() - rest.len();
         let is_comment = rest.starts_with("//") || is_hash_comment(rest);
         if is_comment {
-            out.push(Token { tok: Tok::Comment, span: (start, src.len()) });
+            out.push(Token {
+                tok: Tok::Comment,
+                span: (start, src.len()),
+            });
             break;
         }
         let tok = match token.parse_next(&mut rest) {
@@ -197,7 +226,10 @@ pub fn lex(src: &str) -> Vec<Token<'_>> {
                 Tok::Unknown
             }
         };
-        out.push(Token { tok, span: (start, src.len() - rest.len()) });
+        out.push(Token {
+            tok,
+            span: (start, src.len() - rest.len()),
+        });
     }
     out
 }
@@ -212,12 +244,51 @@ mod tests {
 
     #[test]
     fn numbers() {
-        assert_eq!(toks("1_000.5e-3"), vec![Tok::Number { text: "1_000.5e-3", radix: Radix::Dec }]);
-        assert_eq!(toks(".5"), vec![Tok::Number { text: ".5", radix: Radix::Dec }]);
-        assert_eq!(toks("0xFF"), vec![Tok::Number { text: "FF", radix: Radix::Hex }]);
-        assert_eq!(toks("0b1010"), vec![Tok::Number { text: "1010", radix: Radix::Bin }]);
-        assert_eq!(toks("0o17"), vec![Tok::Number { text: "17", radix: Radix::Oct }]);
-        assert_eq!(toks("2e"), vec![Tok::Number { text: "2", radix: Radix::Dec }, Tok::Ident("e")]);
+        assert_eq!(
+            toks("1_000.5e-3"),
+            vec![Tok::Number {
+                text: "1_000.5e-3",
+                radix: Radix::Dec
+            }]
+        );
+        assert_eq!(
+            toks(".5"),
+            vec![Tok::Number {
+                text: ".5",
+                radix: Radix::Dec
+            }]
+        );
+        assert_eq!(
+            toks("0xFF"),
+            vec![Tok::Number {
+                text: "FF",
+                radix: Radix::Hex
+            }]
+        );
+        assert_eq!(
+            toks("0b1010"),
+            vec![Tok::Number {
+                text: "1010",
+                radix: Radix::Bin
+            }]
+        );
+        assert_eq!(
+            toks("0o17"),
+            vec![Tok::Number {
+                text: "17",
+                radix: Radix::Oct
+            }]
+        );
+        assert_eq!(
+            toks("2e"),
+            vec![
+                Tok::Number {
+                    text: "2",
+                    radix: Radix::Dec
+                },
+                Tok::Ident("e")
+            ]
+        );
     }
 
     #[test]
@@ -225,7 +296,10 @@ mod tests {
         assert_eq!(
             toks("120 км/ч в м/с"),
             vec![
-                Tok::Number { text: "120", radix: Radix::Dec },
+                Tok::Number {
+                    text: "120",
+                    radix: Radix::Dec
+                },
                 Tok::Ident("км"),
                 Tok::Op(Op::Slash),
                 Tok::Ident("ч"),
@@ -235,9 +309,21 @@ mod tests {
                 Tok::Ident("с"),
             ]
         );
-        assert_eq!(toks("20°C"), vec![Tok::Number { text: "20", radix: Radix::Dec }, Tok::Ident("°C")]);
+        assert_eq!(
+            toks("20°C"),
+            vec![
+                Tok::Number {
+                    text: "20",
+                    radix: Radix::Dec
+                },
+                Tok::Ident("°C")
+            ]
+        );
         assert_eq!(toks("m²"), vec![Tok::Ident("m"), Tok::Op(Op::Sup2)]);
-        assert_eq!(toks("a -> b"), vec![Tok::Ident("a"), Tok::Keyword(Kw::In), Tok::Ident("b")]);
+        assert_eq!(
+            toks("a -> b"),
+            vec![Tok::Ident("a"), Tok::Keyword(Kw::In), Tok::Ident("b")]
+        );
     }
 
     #[test]
@@ -249,22 +335,37 @@ mod tests {
 
     #[test]
     fn comments_and_refs() {
-        assert_eq!(toks("#3 + 1 // note"), vec![
-            Tok::LineRef(3),
-            Tok::Op(Op::Plus),
-            Tok::Number { text: "1", radix: Radix::Dec },
-            Tok::Comment
-        ]);
+        assert_eq!(
+            toks("#3 + 1 // note"),
+            vec![
+                Tok::LineRef(3),
+                Tok::Op(Op::Plus),
+                Tok::Number {
+                    text: "1",
+                    radix: Radix::Dec
+                },
+                Tok::Comment
+            ]
+        );
         assert_eq!(toks("# Header"), vec![Tok::Comment]);
     }
 
     #[test]
     fn unknown_never_panics() {
-        assert_eq!(toks("1 @ 2"), vec![
-            Tok::Number { text: "1", radix: Radix::Dec },
-            Tok::Unknown,
-            Tok::Number { text: "2", radix: Radix::Dec }
-        ]);
+        assert_eq!(
+            toks("1 @ 2"),
+            vec![
+                Tok::Number {
+                    text: "1",
+                    radix: Radix::Dec
+                },
+                Tok::Unknown,
+                Tok::Number {
+                    text: "2",
+                    radix: Radix::Dec
+                }
+            ]
+        );
         assert_eq!(toks("€"), vec![Tok::Unknown]);
         assert!(toks("").is_empty());
     }
