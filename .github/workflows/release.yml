@@ -147,16 +147,16 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
 
       - name: Set up Android SDK & NDK
         uses: android-actions/setup-android@v3
 
       - name: Install required Android SDK platform, build-tools, and NDK
         run: |
-          set +o pipefail
-          yes | sdkmanager --licenses >/dev/null
-          set -o pipefail
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install \
             "platforms;android-37.2" \
             "build-tools;37.0.0" \
